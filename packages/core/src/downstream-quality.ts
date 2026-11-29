@@ -118,7 +118,7 @@ export function validateGate(gate: QualityGate): { ok: boolean; errors: string[]
 
   if (!gate.name) errors.push('missing name');
   if (!gate.taskType) errors.push('missing taskType');
-  if (gate.minimumScore === undefined || gate.minimumScore < 0 || gate.minimumScore > 1) {
+  if (!Number.isFinite(gate.minimumScore) || gate.minimumScore < 0 || gate.minimumScore > 1) {
     errors.push('minimumScore must be between 0 and 1');
   }
   if (gate.warnThreshold === undefined || gate.warnThreshold < 0 || gate.warnThreshold > 1) {

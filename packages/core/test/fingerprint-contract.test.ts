@@ -190,6 +190,13 @@ test('custom digest length is applied', () => {
   assert.strictEqual(fp16, fp64.slice(0, fp16.length));
 });
 
+test('NaN digest length falls back to the default without changing valid lengths', () => {
+  assert.strictEqual(
+    contractSurfaceFingerprint('abc', { length: Number.NaN }),
+    'lsf:1.0:sha256:ba7816bf8f01cfea414140de5dae2223'
+  );
+});
+
 test('digest length bounded to min 16 and max 64', () => {
   const sem = {
     schema: 'lunum-sem/0.1-draft',

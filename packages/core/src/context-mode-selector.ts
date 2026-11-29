@@ -485,8 +485,7 @@ export function selectContextModePerClause(
       };
     }
     const clauseConfidence =
-      input.clauseConfidences !== null &&
-      input.clauseConfidences !== undefined &&
+      input.clauseConfidences != null &&
       index < input.clauseConfidences.length
         ? input.clauseConfidences[index]
         : input.parseConfidence;

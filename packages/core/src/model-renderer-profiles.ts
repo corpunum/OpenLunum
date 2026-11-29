@@ -262,6 +262,13 @@ export function validateTokenizerCompatibility(
   profile1: ModelRendererProfile,
   profile2: ModelRendererProfile,
 ): void {
+  if (!profile1 || !profile2) {
+    throw {
+      kind: 'rejection',
+      reason: 'Cannot compare tokenizer compatibility: profile input is missing',
+    } as ProfileSelectionRejection;
+  }
+
   if (
     profile1.tokenizerIdentity.name !== profile2.tokenizerIdentity.name ||
     profile1.tokenizerIdentity.version !== profile2.tokenizerIdentity.version ||

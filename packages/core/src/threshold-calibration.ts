@@ -117,7 +117,7 @@ export function validateDecisionChain(decisions: readonly ThresholdDecision[]): 
       }
     }
 
-    if (d.value < 0 || d.value > 1) {
+    if (Number.isNaN(d.value) || d.value < 0 || d.value > 1) {
       errors.push(`Decision ${d.thresholdId} has value ${d.value} outside [0, 1]`);
     }
 

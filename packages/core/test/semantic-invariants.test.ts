@@ -320,6 +320,18 @@ test('protected-literal invariant: does not fire when identifier matches', () =>
   assert.deepEqual(checkProtectedLiteralInvariant(a, b), []);
 });
 
+test('protected-literal invariant: detects NaN quantity against zero', () => {
+  const a = baseSem();
+  const b = baseSem();
+  a.clauses[0]!.roles.n = { type: 'quantity', value: Number.NaN, unit: 'kg' } as never;
+  b.clauses[0]!.roles.n = { type: 'quantity', value: 0, unit: 'kg' } as never;
+  assert.deepEqual(checkProtectedLiteralInvariant(a, b), [{
+    code: 'protected-literal',
+    path: 'delete#0:n',
+    detail: 'quantity value differs: {"value":null,"unit":"kg"} vs {"value":0,"unit":"kg"}'
+  }]);
+});
+
 test('protected-literal invariant: fires when range min/max differs', () => {
   const a = baseSem();
   const b = baseSem();

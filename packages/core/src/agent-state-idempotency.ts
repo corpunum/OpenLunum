@@ -206,7 +206,8 @@ function canonicalize(value: unknown): unknown {
  * transport) always hash to the same key, so dedup works even when the
  * caller does not supply an explicit key/nonce.
  */
-export function deriveIdempotencyKey(parts: Record<string, unknown>): string {
+export function deriveIdempotencyKey(parts: Record<string, unknown> | null): string {
+  if (parts === null) return '';
   const stable = JSON.stringify(canonicalize(parts));
   return createHash('sha256').update(stable).digest('hex');
 }

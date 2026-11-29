@@ -519,6 +519,7 @@ export function getFingerprintMigrationPath(fromVersion: string, toVersion: stri
  * Ensure fingerprint digest length is within contract bounds.
  */
 function boundedLength(length: number): number {
+  if (!Number.isFinite(length)) return FP_DEFAULT_DIGEST_LENGTH;
   return Math.max(FP_MIN_DIGEST_LENGTH, Math.min(FP_MAX_DIGEST_LENGTH, Math.trunc(length)));
 }
 

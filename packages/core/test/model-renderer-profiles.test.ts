@@ -267,6 +267,16 @@ describe('R8.4: Profile Selection Validation and Rejection', () => {
 // ── R8.5: Renderer Migration and Compatibility Tests ──────────────────
 
 describe('R8.5: Renderer Migration and Compatibility', () => {
+  it('validateTokenizerCompatibility rejects null profiles with a profile-selection rejection', () => {
+    assert.throws(
+      () => validateTokenizerCompatibility(null as unknown as ModelRendererProfile, getProfileForModel('Qwen3-Coder-30B-A3B')!),
+      (error: unknown) => {
+        const rejection = error as ProfileSelectionRejection;
+        return rejection.kind === 'rejection' && rejection.reason === 'Cannot compare tokenizer compatibility: profile input is missing';
+      }
+    );
+  });
+
   it('validateTokenizerCompatibility rejects different tokenizer names', () => {
     const qwenProfile = getProfileForModel('Qwen3-Coder-30B-A3B')!;
     const llamaProfile = getProfileForModel('Llama-3.1-8B')!;

@@ -219,3 +219,10 @@ describe('error-observability: open circuit recovery', () => {
     assert.strictEqual(circuit.state, 'half-open');
   });
 });
+
+describe('validateTracker null circuits', () => {
+  it('rejects null circuits', () => {
+    const tracker = { errors: [], circuits: null, snapshots: [] } as unknown as Parameters<typeof validateTracker>[0];
+    assert.deepStrictEqual(validateTracker(tracker), { ok: false, errors: ['circuits must be an object'] });
+  });
+});

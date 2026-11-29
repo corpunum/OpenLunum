@@ -392,6 +392,12 @@ test('token_budget — over budget fails', () => {
   assert.equal(r.reasonCode, 'over_budget');
 });
 
+test('token_budget — positive tokens with zero budget have finite zero score', () => {
+  const r = evaluateTokenBudgetRule(makeInput({ lunumTokenCount: 1, tokenBudget: 0 }));
+  assert.equal(r.score, 0);
+  assert.equal(Number.isFinite(r.score), true);
+});
+
 test('token_budget — exact budget passes', () => {
   const r = evaluateTokenBudgetRule(makeInput({ lunumTokenCount: 200, tokenBudget: 200 }));
   assert.equal(r.rule, 'token_budget');
