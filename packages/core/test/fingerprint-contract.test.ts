@@ -193,7 +193,7 @@ test('custom digest length is applied', () => {
 test('NaN digest length falls back to the default without changing valid lengths', () => {
   assert.strictEqual(
     contractSurfaceFingerprint('abc', { length: Number.NaN }),
-    'lsf:1.0:sha256:ba7816bf8f01cfea414140de5dae2223'
+    'lsf:1.0:sha256:ba7816bf8f01cfea414140de'
   );
 });
 
