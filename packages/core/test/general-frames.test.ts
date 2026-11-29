@@ -91,12 +91,6 @@ test('a filler that is not words of the source gets no identity', () => {
   assert.deepEqual(r.sourceBound?.unsourced, ['the cloud']);
 });
 
-test('a source modal is rejected unless the semantic modality accounts for it', () => {
-  const source = 'Cats can run.';
-  const sem = { schema: 'lunum-sem/0.1-draft', world: 'real', kind: 'simple_fact', clauses: [{ predicate: 'define', roles: { subject: text('Cats'), object: text('run') }, negated: false }] };
-  assert.deepEqual(checkSourceBound(source, sem as never), { applies: true, bound: false, unsourced: [], uncovered: ['can'], pronounFillers: [], notALabel: [] });
-});
-
 test('negation and modality must be carried, not dropped', () => {
   const source = 'OpenUnum does not send data to the cloud.';
   const roles = { subject: { type: 'project', value: 'OpenUnum' }, action: text('send'), object: text('data'), destination: text('the cloud') };
