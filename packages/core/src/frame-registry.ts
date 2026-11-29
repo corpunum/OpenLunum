@@ -52,7 +52,7 @@ export function canonicalFramePromptBlock(): string {
 export interface FrameValidationIssue {
   path: string;
   predicate: string;
-  code: 'missing_required_role' | 'invalid_list_role' | 'copula_action' | 'unregistered_role' | 'disallowed_term_type' | 'role_conflict' | 'unexpected_role' | 'unframed_predicate' | 'duplicate_semantic_channel' | 'placeholder_role' | 'unregistered_action' | 'dependent_role_missing' | 'identical_roles' | 'ambiguous_negated_permission';
+  code: 'invalid_clause' | 'missing_required_role' | 'invalid_list_role' | 'copula_action' | 'unregistered_role' | 'disallowed_term_type' | 'role_conflict' | 'unexpected_role' | 'unframed_predicate' | 'duplicate_semantic_channel' | 'placeholder_role' | 'unregistered_action' | 'dependent_role_missing' | 'identical_roles' | 'ambiguous_negated_permission';
   message: string;
 }
 
@@ -502,6 +502,9 @@ function isPlaceholderTerm(term: LunumTerm | undefined, predicate: string): bool
 
 export function validateClauseFrame(clause: LunumClause, pathPrefix = 'clause'): FrameValidationIssue[] {
   const issues: FrameValidationIssue[] = [];
+  if (!clause || typeof clause !== 'object' || Array.isArray(clause)) {
+    return [{ path: `${pathPrefix}.predicate`, predicate: '', code: 'invalid_clause', message: 'Clause must be an object' }];
+  }
   const predicate = basicIdentifier(clause.predicate);
   const frame = CANONICAL_SEMANTIC_FRAMES[predicate];
 

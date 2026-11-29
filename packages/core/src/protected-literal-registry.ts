@@ -43,7 +43,7 @@ function detectQuantity(term: LunumTerm): DetectedLiteral | undefined {
 
   const value = obj.value;
   const unit = obj.unit;
-  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
 
   const token = JSON.stringify({ value, unit: unit ?? null });
   return { type: 'quantity', token, raw: { value, unit } };

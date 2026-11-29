@@ -36,16 +36,22 @@ function extractFillerId(term: LunumTerm | undefined): string | undefined {
 
 function extractProtectedLiteral(term: LunumTerm | undefined): { type: string; token: string; comparisonToken: string } | undefined {
   if (term === undefined) return undefined;
-  const detected = defaultRegistry.detect(term);
-  if (!detected) return undefined;
   const value = isTermObject(term) ? term.value : undefined;
-  return {
-    type: detected.type,
-    token: detected.token,
-    comparisonToken: detected.type === 'quantity' && typeof value === 'number' && Number.isNaN(value)
-      ? `${detected.token}:NaN`
-      : detected.token
-  };
+  const detected = defaultRegistry.detect(term);
+  if (detected) {
+    return {
+      type: detected.type,
+      token: detected.token,
+      comparisonToken: detected.type === 'quantity' && typeof value === 'number' && Number.isNaN(value)
+        ? `${detected.token}:NaN`
+        : detected.token
+    };
+  }
+  if (isTermObject(term) && term.type === 'quantity' && typeof value === 'number' && !Number.isFinite(value)) {
+    const token = JSON.stringify({ value, unit: term.unit ?? null });
+    return { type: 'quantity', token, comparisonToken: `${token}:${String(value)}` };
+  }
+  return undefined;
 }
 
 function walkClauses(clauses: LunumClause[] | undefined, pathPrefix: string, visit: (path: string, clause: LunumClause) => void): void {
