@@ -366,7 +366,7 @@ export function contractFingerprintSem(sem: unknown, options: { length?: number 
 export function contractSurfaceFingerprint(text: unknown, options: { length?: number } = {}): string {
   const normalized = String(text ?? '').normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('und');
   const digest = crypto.createHash('sha256').update(normalized).digest('hex');
-  const length = boundedLength(options.length ?? FP_SURFACE_DEFAULT_DIGEST_LENGTH);
+  const length = boundedLength(options.length ?? FP_SURFACE_DEFAULT_DIGEST_LENGTH, FP_SURFACE_DEFAULT_DIGEST_LENGTH);
   return `lsf:${FP_CONTRACT_VERSION}:sha256:${digest.slice(0, length)}`;
 }
 
@@ -518,8 +518,8 @@ export function getFingerprintMigrationPath(fromVersion: string, toVersion: stri
 /**
  * Ensure fingerprint digest length is within contract bounds.
  */
-function boundedLength(length: number): number {
-  if (!Number.isFinite(length)) return FP_DEFAULT_DIGEST_LENGTH;
+function boundedLength(length: number, fallback: number = FP_DEFAULT_DIGEST_LENGTH): number {
+  if (!Number.isFinite(length)) return fallback;
   return Math.max(FP_MIN_DIGEST_LENGTH, Math.min(FP_MAX_DIGEST_LENGTH, Math.trunc(length)));
 }
 

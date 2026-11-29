@@ -253,7 +253,8 @@ export class ProfileSelector {
       .filter(([profile]) => profile !== recommendedProfile)
       .map(([, value]) => value);
     const weakestAlternative = alternatives.length > 0 ? Math.min(...alternatives) : 0;
-    return Math.min(1, Math.max(0.5, ((recommended - weakestAlternative) * 2 + recommended) / 2));
+    const raw = ((recommended - weakestAlternative) * 2 + recommended) / 2;
+    return Number.isFinite(raw) ? Math.min(1, Math.max(0.5, raw)) : 0.5;
   }
 
   private buildRationale(

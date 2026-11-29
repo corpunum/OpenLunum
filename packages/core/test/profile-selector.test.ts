@@ -478,3 +478,9 @@ test('profile selector: rejection includes environment context for fallback deci
     assert.equal(rejection.environment, 'profile:short');
   }
 });
+
+test('profile selector: NaN preservation yields the minimum confidence 0.5', () => {
+  const selector = new ProfileSelector();
+  const confidence = (selector as any).calculateConfidence({ safe: Number.NaN, short: 1, tight: 1 }, 'safe');
+  assert.equal(confidence, 0.5);
+});
