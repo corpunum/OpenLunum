@@ -570,6 +570,16 @@ export function evaluateTokenBudgetRule(
 
   if (lunumTokens > budget) {
     const overflow = lunumTokens - budget;
+    if (budget === 0) {
+      return {
+        rule: 'token_budget',
+        passed: false,
+        reasonCode: 'over_budget',
+        explanation: `Lunum tokens ${lunumTokens} exceed budget ${budget} by ${overflow}.`,
+        score: 0,
+        diagnostics: { lunumTokens, budget, overflow }
+      };
+    }
     return {
       rule: 'token_budget',
       passed: false,

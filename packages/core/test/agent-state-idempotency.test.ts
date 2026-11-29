@@ -175,6 +175,10 @@ describe('agent-state-idempotency: deriveIdempotencyKey / deriveStateTransitionK
     assert.equal(k1, k2);
   });
 
+  it('derives an empty key for null parts', () => {
+    assert.equal(deriveIdempotencyKey(null), '');
+  });
+
   it('differs when content differs', () => {
     const k1 = deriveIdempotencyKey({ a: 1 });
     const k2 = deriveIdempotencyKey({ a: 2 });

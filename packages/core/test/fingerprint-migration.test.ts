@@ -293,6 +293,25 @@ test('validateGoldenVector returns failures when fingerprint mismatch', () => {
 // dryRunMigration
 // ---------------------------------------------------------------------------
 
+test('dryRunMigration handles a null fingerprint without throwing', () => {
+  const sem = { schema: 'lunum-sem/0.1-draft', world: 'test', kind: 'test', clauses: [{ predicate: 'p', roles: {} }] };
+  const record: LunumRecord = {
+    recordVersion: '0.1-draft',
+    source: { text: 'test', language: null, role: null, ref: null },
+    sem,
+    fingerprint: null as unknown as string,
+    renderings: {},
+    policy: { eligible: true, category: 'test', risk: 'low', confidence: 1, reasons: [] },
+    meta: {}
+  };
+  assert.deepStrictEqual(dryRunMigration([record]), {
+    total: 1,
+    alreadyCurrent: 0,
+    migrated: 1,
+    failures: [{ id: '', oldFp: null, newFp: migrateFingerprint(sem) }]
+  });
+});
+
 test('dryRunMigration reports correct counts for uniform dataset', () => {
   const records: LunumRecord[] = Array.from({ length: 10 }, (_, i) => ({
     recordVersion: '0.1-draft',
@@ -362,6 +381,10 @@ test('validateRecord returns true for valid record', () => {
     meta: {}
   };
   assert.strictEqual(validateRecord(record), true);
+});
+
+test('validateRecord returns false for a null record', () => {
+  assert.strictEqual(validateRecord(null as unknown as LunumRecord), false);
 });
 
 test('validateRecord returns false for missing recordVersion', () => {

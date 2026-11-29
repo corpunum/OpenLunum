@@ -38,6 +38,22 @@ function buildRecord(overrides: Record<string, unknown> = {}): Record<string, un
   };
 }
 
+test('profile selector: reduction is finite zero when safe token count is zero or NaN', () => {
+  const selector = new ProfileSelector();
+  const generator = (selector as any).profileGenerator;
+  const fakeResult = (tokens: number) => ({ profiledTokens: tokens, preservation: 1, warnings: [] });
+
+  for (const safeTokens of [0, Number.NaN]) {
+    generator.profileSafe = () => fakeResult(safeTokens);
+    generator.profileShort = () => fakeResult(1);
+    generator.profileTight = () => fakeResult(1);
+
+    const result = selector.selectProfile(buildRecord() as any);
+    assert.deepEqual(result.reduction, { safe: 0, short: 0, tight: 0 });
+    assert.ok(Object.values(result.reduction).every(Number.isFinite));
+  }
+});
+
 // ── Basic Selection Tests ──────────────────────────────────────────
 
 test('profile selector: selects safe profile for generic model', () => {

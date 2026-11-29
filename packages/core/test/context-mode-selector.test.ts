@@ -232,6 +232,15 @@ test('per-clause — low confidence', () => {
   assert.equal(r[1]!.mode, 'natural');
 });
 
+test('per-clause — null confidence list falls back to overall', () => {
+  const clauses = [{ predicate: 'prefer', roles: { agent: { type: 'actor', id: 'a' } } }];
+  const r = selectContextModePerClause(clauses, makeInput({
+    clauseConfidences: null,
+    parseConfidence: 0.8
+  }));
+  assert.equal(r[0]!.confidence, 0.8);
+});
+
 test('per-clause — missing confidence falls back to overall', () => {
   const cs = [
     { predicate: 'prefer', roles: { agent: { type: 'actor', id: 'a' } } },

@@ -148,7 +148,7 @@ export function validateTracker(tracker: ObservabilityTracker): { ok: boolean; e
   const errors: string[] = [];
 
   if (!Array.isArray(tracker.errors)) errors.push('errors must be an array');
-  if (!Array.isArray(tracker.circuits) && typeof tracker.circuits !== 'object') errors.push('circuits must be an object');
+  if (tracker.circuits === null || (!Array.isArray(tracker.circuits) && typeof tracker.circuits !== 'object')) errors.push('circuits must be an object');
   if (!Array.isArray(tracker.snapshots)) errors.push('snapshots must be an array');
   if (tracker.maxErrors !== undefined && tracker.maxErrors <= 0) errors.push('maxErrors must be positive');
 

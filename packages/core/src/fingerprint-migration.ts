@@ -171,7 +171,7 @@ export interface MigrationSummary {
   /** Records migrated */
   migrated: number;
   /** Records that failed validation (migrated but digest changed unexpectedly) */
-  failures: { id: string; oldFp: string; newFp: string }[];
+  failures: { id: string; oldFp: string | null; newFp: string }[];
 }
 
 /**
@@ -183,13 +183,17 @@ export function dryRunMigration(records: LunumRecord[]): MigrationSummary {
   const failures: MigrationSummary['failures'] = [];
 
   for (const record of records) {
+    if (record === null || typeof record !== 'object') {
+      migrated++;
+      continue;
+    }
     if (isCurrentVersion(record.fingerprint)) {
       alreadyCurrent++;
     } else {
       migrated++;
       const newFp = migrateFingerprint(record.sem);
       if (newFp !== record.fingerprint) {
-        failures.push({ id: record.fingerprint.slice(0, 20), oldFp: record.fingerprint, newFp });
+        failures.push({ id: typeof record.fingerprint === 'string' ? record.fingerprint.slice(0, 20) : '', oldFp: record.fingerprint, newFp });
       }
     }
   }
@@ -247,6 +251,8 @@ export function validateSemSchema(sem: LunumSem): boolean {
  */
 export function validateRecord(record: LunumRecord): boolean {
   return (
+    record !== null &&
+    typeof record === 'object' &&
     typeof record.recordVersion === 'string' &&
     record.recordVersion.length > 0 &&
     typeof record.source?.text === 'string' &&

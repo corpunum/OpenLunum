@@ -95,6 +95,22 @@ describe('workflow-audit', () => {
       );
     });
 
+    it('rejects negative step indices without inventing gaps', () => {
+      const trail = buildAuditTrail([
+        makeCheckpoint('wf-1', -1, 'running', hash('s-1')),
+      ]);
+      const result = validateAuditCompleteness(trail);
+
+      assert.deepStrictEqual(result, {
+        complete: false,
+        gaps: [],
+        issues: [
+          "Last checkpoint status is 'running', expected terminal status",
+          'Invalid negative step index: -1',
+        ],
+      });
+    });
+
     it('detects step index gaps', () => {
       const checkpoints = [
         makeCheckpoint('wf-1', 0, 'running', hash('s0')),

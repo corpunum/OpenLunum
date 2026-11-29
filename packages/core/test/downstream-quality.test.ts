@@ -138,6 +138,12 @@ describe('downstream-quality', () => {
       assert.ok(result.errors.some(e => e.includes('minimumScore')));
     });
 
+    it('rejects a NaN overall score threshold', () => {
+      const gate = buildEvaluator().gates[0]!;
+      const result = validateGate({ ...gate, minimumScore: Number.NaN });
+      assert.deepStrictEqual(result, { ok: false, errors: ['minimumScore must be between 0 and 1'] });
+    });
+
     it('rejects invalid warnThreshold', () => {
       const gate = buildEvaluator().gates[0]!;
       const result = validateGate({ ...gate, warnThreshold: -0.1 });

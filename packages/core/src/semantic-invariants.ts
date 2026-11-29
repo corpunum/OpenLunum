@@ -34,10 +34,18 @@ function extractFillerId(term: LunumTerm | undefined): string | undefined {
   return typeof term.id === 'string' ? term.id : undefined;
 }
 
-function extractProtectedLiteral(term: LunumTerm | undefined): { type: string; token: string } | undefined {
+function extractProtectedLiteral(term: LunumTerm | undefined): { type: string; token: string; comparisonToken: string } | undefined {
   if (term === undefined) return undefined;
   const detected = defaultRegistry.detect(term);
-  return detected ? { type: detected.type, token: detected.token } : undefined;
+  if (!detected) return undefined;
+  const value = isTermObject(term) ? term.value : undefined;
+  return {
+    type: detected.type,
+    token: detected.token,
+    comparisonToken: detected.type === 'quantity' && typeof value === 'number' && Number.isNaN(value)
+      ? `${detected.token}:NaN`
+      : detected.token
+  };
 }
 
 function walkClauses(clauses: LunumClause[] | undefined, pathPrefix: string, visit: (path: string, clause: LunumClause) => void): void {
@@ -196,7 +204,7 @@ export function checkProtectedLiteralInvariant(a: LunumSem, b: LunumSem): Invari
       const literalA = extractProtectedLiteral(clauseA.roles?.[role]);
       const literalB = extractProtectedLiteral(clauseB.roles?.[role]);
       if (!literalA || !literalB) continue;
-      if (literalA.type !== literalB.type || literalA.token !== literalB.token) {
+      if (literalA.type !== literalB.type || literalA.comparisonToken !== literalB.comparisonToken) {
         firings.push({
           code: 'protected-literal',
           path: `${path}:${role}`,

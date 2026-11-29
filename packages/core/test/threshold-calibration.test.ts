@@ -103,6 +103,24 @@ describe('threshold-calibration', () => {
       assert.equal(result.errors.length, 0);
     });
 
+    it('rejects NaN values with an exact diagnostic', () => {
+      const bad: ThresholdDecision[] = [{
+        thresholdId: 'nan',
+        value: Number.NaN,
+        status: 'proposed',
+        rationale: 'nan',
+        evidenceSources: ['x'],
+        decisionDate: '2026-01-01',
+        decisionOwner: 'test',
+        supersedes: null,
+        constraints: ['none'],
+      }];
+      assert.deepEqual(validateDecisionChain(bad), {
+        valid: false,
+        errors: ['Decision nan has value NaN outside [0, 1]'],
+      });
+    });
+
     it('rejects out-of-range values', () => {
       const bad: ThresholdDecision[] = [{
         thresholdId: 'bad',

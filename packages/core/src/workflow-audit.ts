@@ -180,7 +180,13 @@ export function validateAuditCompleteness(
     );
   }
 
-  // Detect step-index gaps
+  // Reject negative step indices and detect gaps among non-negative indices.
+  for (const cp of trail.checkpoints) {
+    if (cp.stepIndex < 0) {
+      issues.push(`Invalid negative step index: ${cp.stepIndex}`);
+    }
+  }
+
   const indices = new Set(trail.checkpoints.map((c) => c.stepIndex));
   const maxIndex = last.stepIndex;
   for (let i = 0; i <= maxIndex; i++) {

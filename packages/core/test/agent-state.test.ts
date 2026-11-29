@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  migrateAgentState,
   validateAgentState,
   type AgentState,
   type AgentToolCall,
@@ -77,6 +78,13 @@ describe('agent-state', () => {
       ...overrides
     };
   }
+
+  it('throws a deliberate validation error when migrating null state', () => {
+    assert.throws(
+      () => migrateAgentState(null as unknown as AgentState),
+      error => error instanceof Error && error.message === 'state is required'
+    );
+  });
 
   it('validates a complete agent state successfully', () => {
     const state = buildState();

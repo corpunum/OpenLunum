@@ -101,6 +101,7 @@ export interface AgentStateMigrationResult {
 }
 
 export function migrateAgentState(state: AgentState): AgentStateMigrationResult {
+  if (state == null) throw new Error('state is required');
   const from = state.stateVersion;
   if ((AGENT_STATE_SUPPORTED_VERSIONS as readonly string[]).includes(from)) {
     return { state, migrated: false, fromVersion: from, toVersion: from as AgentStateVersion };

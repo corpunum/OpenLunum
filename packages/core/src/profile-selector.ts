@@ -56,8 +56,8 @@ export class ProfileSelector {
     const safeTokens = tokenCounts.safe;
     const reduction: Record<ProfileType, number> = {
       safe: 0,
-      short: safeTokens > 0 ? (safeTokens - tokenCounts.short) / safeTokens : 0,
-      tight: safeTokens > 0 ? (safeTokens - tokenCounts.tight) / safeTokens : 0,
+      short: Number.isFinite(safeTokens) && safeTokens > 0 ? (safeTokens - tokenCounts.short) / safeTokens : 0,
+      tight: Number.isFinite(safeTokens) && safeTokens > 0 ? (safeTokens - tokenCounts.tight) / safeTokens : 0,
     };
     const preservation: Record<ProfileType, number> = {
       safe: safeResult.preservation,
