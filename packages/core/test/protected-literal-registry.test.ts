@@ -47,6 +47,17 @@ test('quantity: detected without unit preserves null', () => {
   assert.equal(detected!.token, JSON.stringify({ value: 42, unit: null }));
 });
 
+test('quantity: rejects non-finite values and preserves finite detection', () => {
+  for (const value of [NaN, Infinity, -Infinity]) {
+    assert.equal(defaultRegistry.detect({ type: 'quantity', value, unit: 'kg' }), undefined);
+  }
+  assert.deepEqual(defaultRegistry.detect({ type: 'quantity', value: 5, unit: 'kg' }), {
+    type: 'quantity',
+    token: JSON.stringify({ value: 5, unit: 'kg' }),
+    raw: { value: 5, unit: 'kg' }
+  });
+});
+
 test('quantity: alteration of value is caught', () => {
   const term1: LunumTerm = { type: 'quantity', value: 500, unit: 'usd' };
   const term2: LunumTerm = { type: 'quantity', value: 600, unit: 'usd' };

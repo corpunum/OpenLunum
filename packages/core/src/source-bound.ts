@@ -104,14 +104,17 @@ export function checkSourceBound(sourceText: string, sem: LunumSem, language: st
   let general = false;
   let allGeneral = true;
   let negated = false;
-  let modal = false;
+  const modals = new Set<string>();
   const fillers: string[] = [];
   const topicSubjects: string[] = [];
   walkClauses(sem.clauses, (clause) => {
     if (basicIdentifier(clause.predicate) === 'topic') fillerStrings(clause.roles?.subject, topicSubjects);
     if ((GENERAL_FRAME_PREDICATES as readonly string[]).includes(basicIdentifier(clause.predicate))) general = true; else allGeneral = false;
     if (clause.negated === true) negated = true;
-    if (clause.modality != null) modal = true;
+    if (clause.modality != null) {
+      const modality = String(clause.modality).toLocaleLowerCase('und');
+      modals.add(modality === 'ability' ? 'can' : modality);
+    }
     for (const term of Object.values(clause.roles ?? {})) fillerStrings(term, fillers);
     fillerStrings(clause.time, fillers);
   });
@@ -148,7 +151,7 @@ export function checkSourceBound(sourceText: string, sem: LunumSem, language: st
     if (/\d/u.test(word)) return; // numbers: literal retention
     if (FREE_WORDS.has(word)) return;
     if (negated && NEGATIONS.has(word)) return;
-    if (modal && MODALS.has(word)) return;
+    if (modals.has(word)) return;
     uncovered.push(word);
   });
   return { applies: true, bound: !unsourced.length && !uncovered.length && !pronounFillers.length && !notALabel.length, unsourced, uncovered: [...new Set(uncovered)], pronounFillers, notALabel };

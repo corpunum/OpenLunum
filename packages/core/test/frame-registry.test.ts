@@ -7,6 +7,12 @@ import {
 } from '../src/frame-registry.js';
 import type { LunumSem } from '../src/types.js';
 
+test('null clause returns an exact invalid_clause validation issue', () => {
+  assert.deepEqual(validateClauseFrame(null as unknown as LunumSem['clauses'][number]), [{
+    path: 'clause.predicate', predicate: '', code: 'invalid_clause', message: 'Clause must be an object'
+  }]);
+});
+
 test('canonical semantic frames define core predicate roles', () => {
   assert.ok(CANONICAL_SEMANTIC_FRAMES.prefer);
   assert.ok(CANONICAL_SEMANTIC_FRAMES.send);
