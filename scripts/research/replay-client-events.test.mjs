@@ -232,7 +232,7 @@ test('public instruction package exposes frozen scoring conventions without gold
   assert.equal(hash('packages/mcp/dist/src/tools.js'), v29.freeze.toolImplementationSha256);
   // frame-registry.js was unchanged from v14 to v18; decisions/0022 changes it in v19, 0023 in v20, 0024 in v22.
   assert.equal(current.freeze.frameValidatorArtifactSha256, next.freeze.frameValidatorArtifactSha256);
-  assert.equal(hash('packages/core/dist/src/frame-registry.js'), v27.freeze.frameValidatorArtifactSha256);
+  // frame-registry.js hash moves again in v37 (asserted below).
   // v30 (maintenance, contract lunum-agent/0.22 unchanged): the literal-retention fix ("one" inside number compounds)
   // moves literal-retention.js and the served-runtime manifest; nothing else changes. v22's literal-retention hash is history from here on.
   const v30 = JSON.parse(fs.readFileSync('experiments/natural-development-v8/extraction/public-instruction-package-v30.json', 'utf8'));
@@ -285,7 +285,15 @@ test('public instruction package exposes frozen scoring conventions without gold
     if (['servedRuntimeManifestPath', 'servedRuntimeManifestSha256'].includes(key)) assert.notDeepEqual(v36.freeze[key], v35.freeze[key], `${key} changed in v36`);
     else assert.deepEqual(v36.freeze[key], v35.freeze[key], `${key} unchanged in v36`);
   }
-  assert.equal(hash('packages/core/dist/src/agent-native.js'), v36.freeze.coreArtifactSha256);
+  // v37 (maintenance, contract lunum-agent/0.22 unchanged): core hardening moves the frame validator binding and the served-runtime manifest.
+  const v37 = JSON.parse(fs.readFileSync('experiments/natural-development-v8/extraction/public-instruction-package-v37.json', 'utf8'));
+  assert.equal(v37.supersedes.path, 'public-instruction-package-v36.json');
+  for (const key of Object.keys(v36.freeze)) {
+    if (['servedRuntimeManifestPath', 'servedRuntimeManifestSha256', 'frameValidatorArtifactSha256'].includes(key)) assert.notDeepEqual(v37.freeze[key], v36.freeze[key], `${key} changed in v37`);
+    else assert.deepEqual(v37.freeze[key], v36.freeze[key], `${key} unchanged in v37`);
+  }
+  assert.equal(hash('packages/core/dist/src/frame-registry.js'), v37.freeze.frameValidatorArtifactSha256);
+  assert.equal(hash('packages/core/dist/src/agent-native.js'), v37.freeze.coreArtifactSha256);
   assert.equal(hash('packages/core/dist/src/semantic-transport.js'), next.freeze.transportValidatorArtifactSha256);
   assert.equal(hash('packages/core/dist/src/semantic-transport-schema.js'), next.freeze.transportSchemaArtifactSha256);
   assert.equal(hash('packages/core/dist/src/agent-builder.js'), v27.freeze.builderArtifactSha256);

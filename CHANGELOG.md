@@ -1,5 +1,13 @@
 # OpenLunum Changelog
 
+## Unreleased — 2026-12-03 (v37 maintenance freeze: core hardening)
+
+### Fixed
+- v37 maintenance freeze: core hardening rebinds the served runtime; contract unchanged
+
+### Changed
+- Instruction package **v37** (`scripts/research/freeze-v37.mjs`): served core modules, the frame validator binding and the served-runtime manifest move. v36 stays a historical binding. The source-only runner defaults to v37.
+
 ## Unreleased — 2026-11-26 (v36 maintenance freeze: core and eval hardening)
 
 ### Fixed
