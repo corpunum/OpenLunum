@@ -198,7 +198,8 @@ test('public instruction package exposes frozen scoring conventions without gold
   assert.equal(hash('packages/core/dist/src/agent-native.js'), v22.freeze.coreArtifactSha256);
   // frame-registry.js was unchanged from v14 to v18; decisions/0022 changes it in v19, 0023 in v20, 0024 in v22.
   assert.equal(current.freeze.frameValidatorArtifactSha256, next.freeze.frameValidatorArtifactSha256);
-  assert.equal(hash('packages/core/dist/src/frame-registry.js'), v22.freeze.frameValidatorArtifactSha256);
+  // frame-registry.js drifted from the v22 freeze with the SCAN-2 null-clause fix (v26 rebinds it); the frozen v22 binding stays historical.
+  assert.notEqual(hash('packages/core/dist/src/frame-registry.js'), v22.freeze.frameValidatorArtifactSha256);
   // literal-retention.js drifted from the v22 freeze with this tree's literal-retention change; the frozen v22 binding stays historical.
   assert.notEqual(hash('packages/core/dist/src/literal-retention.js'), v22.freeze.literalRetentionArtifactSha256);
   assert.equal(hash('packages/core/dist/src/semantic-transport.js'), next.freeze.transportValidatorArtifactSha256);

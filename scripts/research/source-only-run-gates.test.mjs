@@ -9,7 +9,7 @@ import { artifactBinding, captureServedRuntimeManifest, validateServedRuntimeMan
 
 const root = process.cwd();
 const packageDirectory = path.join(root, 'experiments/natural-development-v8/extraction');
-const packagePath = path.join(packageDirectory, 'public-instruction-package-v25.json');
+const packagePath = path.join(packageDirectory, 'public-instruction-package-v26.json');
 const pkg = JSON.parse(fs.readFileSync(packagePath));
 const legacyPackagePath = path.join(packageDirectory, 'public-instruction-package-v14.json');
 const legacyPkg = JSON.parse(fs.readFileSync(legacyPackagePath));
@@ -35,23 +35,26 @@ const RUNTIME_DRIFT_0024 = [
   // v23: the contract tool returns compact JSON (Claude Code persisted-output limit).
   'served_runtime_changed:packages/mcp/dist/src/tools.js',
 ];
-// This tree's literal-retention change plus the maintenance hardening of served core modules (contract unchanged) move only the literal-retention and served-runtime manifest bindings.
-const DRIFT_KEYS_HARDENING = ['literalRetentionArtifactSha256', 'servedRuntimeManifestSha256'];
+// v26 (maintenance freeze, contract lunum-agent/0.19 unchanged): the 0.19.1 hardening plus SCAN-2 core fixes move literal-retention,
+// the frame validator and the served-runtime manifest, so every earlier package (v25 and before) also drifts on these keys and modules.
+const DRIFT_KEYS_HARDENING = ['frameValidatorArtifactSha256', 'literalRetentionArtifactSha256', 'servedRuntimeManifestSha256'];
 const withHardeningDrift = (keys) => [...new Set([...keys, ...DRIFT_KEYS_HARDENING])].sort();
-const RUNTIME_DRIFT_HARDENING = ['agent-state-retention', 'agent-state-tamper-evidence', 'backup-restore', 'literal-retention', 'prohibited-domains', 'release-provenance', 'rollback-process'].map((m) => `served_runtime_changed:packages/core/dist/src/${m}.js`);
-const withHardeningRuntime = (errors) => [...new Set([...errors, ...RUNTIME_DRIFT_HARDENING])].sort();
+const RUNTIME_DRIFT_HARDENING = ['agent-state-idempotency', 'agent-state-retention', 'agent-state-tamper-evidence', 'agent-state', 'backup-restore', 'context-eligibility', 'context-mode-selector', 'downstream-quality', 'error-observability', 'fingerprint-contract', 'fingerprint-migration', 'frame-registry', 'literal-retention', 'model-renderer-profiles', 'profile-selector', 'prohibited-domains', 'protected-literal-registry', 'release-provenance', 'rollback-process', 'semantic-invariants', 'source-bound', 'threshold-calibration', 'workflow-audit'].map((m) => `served_runtime_changed:packages/core/dist/src/${m}.js`);
+// Packages that predate source-bound.js already report it as unlisted rather than changed.
+const withHardeningRuntime = (errors) => [...new Set([...errors, ...RUNTIME_DRIFT_HARDENING.filter((e) => !(errors.includes('served_runtime_unlisted:packages/core/dist/src/source-bound.js') && e.endsWith('/source-bound.js')))])].sort();
 const gitScratch = spawnSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: root, encoding: 'utf8' }).stdout.trim() || path.join(root, '.git');
 
-test('v25 binds every current artifact and dependency; only the hardened served modules drift the runtime manifest', () => {
+test('v26 binds every current artifact and dependency and the served runtime manifest', () => {
   const result = binding();
-  assert.deepEqual(result.checks.filter(check => !check.match).map(check => check.key), DRIFT_KEYS_HARDENING);
+  assert.deepEqual(result.checks.filter(check => !check.match).map(check => check.key), []);
   const runtimeCheck = result.checks.find(check => check.key === 'servedRuntimeManifestSha256');
-  assert.deepEqual(runtimeCheck.runtime.errors.sort(), RUNTIME_DRIFT_HARDENING);
+  assert.deepEqual(runtimeCheck.runtime.errors, []);
   const manifestPath = path.resolve(packageDirectory, pkg.freeze.servedRuntimeManifestPath);
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   assert.equal(runtimeCheck.actual, sha256(fs.readFileSync(manifestPath)));
-  assert.equal(runtimeCheck.runtime.match, false);
-  assert.equal(runtimeCheck.match, false);
+  assert.equal(runtimeCheck.runtime.match, true);
+  assert.equal(runtimeCheck.match, true);
+  assert.equal(result.match, true);
   for (const check of result.checks) {
     const mutant = structuredClone(pkg);
     if (check.key === 'transportValidatorDependency') mutant.freeze[check.key].lockfileSha256 = '0'.repeat(64);
@@ -482,5 +485,17 @@ test('v24 remains frozen historical binding; only the renderer fix drifts its se
   assert.deepEqual(result.checks.filter(check => !check.match).map(check => check.key), withHardeningDrift(['servedRuntimeManifestSha256']));
   const runtimeCheck = result.checks.find(check => check.key === 'servedRuntimeManifestSha256');
   assert.deepEqual(runtimeCheck.runtime.errors.sort(), withHardeningRuntime(['served_runtime_changed:packages/core/dist/src/render.js']));
+  assert.equal(checkServedContract(contract, historical).match, true);
+});
+
+test('v25 remains frozen historical binding; the SCAN-2 core hardening drifts its served runtime', () => {
+  const historicalPath = path.join(packageDirectory, 'public-instruction-package-v25.json');
+  const historical = JSON.parse(fs.readFileSync(historicalPath));
+  const profile = path.resolve(path.dirname(historicalPath), historical.freeze.taskProfilePath);
+  const result = artifactBinding(root, historicalPath, profile, historical);
+  assert.equal(result.match, false);
+  assert.deepEqual(result.checks.filter(check => !check.match).map(check => check.key), DRIFT_KEYS_HARDENING);
+  const runtimeCheck = result.checks.find(check => check.key === 'servedRuntimeManifestSha256');
+  assert.deepEqual(runtimeCheck.runtime.errors.sort(), withHardeningRuntime([]));
   assert.equal(checkServedContract(contract, historical).match, true);
 });
