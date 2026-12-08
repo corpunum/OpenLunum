@@ -84,6 +84,10 @@ export function createStreamProcessor(config: StreamingConfig): StreamProcessor 
           timestamp: getCurrentTimestamp(),
         };
         buffer.push(errorEvent);
+        const errCap = Math.max(1, config.maxBufferSize);
+        if (buffer.length > errCap) {
+          buffer.splice(0, buffer.length - errCap);
+        }
         return errorEvent;
       }
 
