@@ -59,6 +59,15 @@ describe('Streaming Contract', () => {
       assert.ok(event.timestamp);
     });
 
+    it('keeps the buffer within maxBufferSize for malformed input', () => {
+      const config: StreamingConfig = { maxBufferSize: 5, flushIntervalMs: 1_000_000 };
+      const processor = createStreamProcessor(config);
+
+      for (let i = 0; i < 200; i++) processor.process(`bad json ${i}`);
+
+      assert.ok(processor.flush().length <= config.maxBufferSize);
+    });
+
     it('tracks accurate stats for processed records', () => {
       const config: StreamingConfig = { maxBufferSize: 100, flushIntervalMs: 5000 };
       const processor = createStreamProcessor(config);
