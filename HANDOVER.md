@@ -12,7 +12,7 @@ Short, current state for seeding a fresh conversation. Update it in the same com
 - Trunk-based, single agent. Push direct to main: `ALLOW_MAIN_COMMIT=1` to commit, `ALLOW_MAIN_PUSH=1` to push, after `pnpm verify` and gitleaks.
 - unumship is watch-only for this repo (it does not queue OpenLunum pushes).
 - Verify: `~/UnumOrchestrator/scripts/lease.sh run heavy-cpu --wait 1800 -- pnpm verify`
-- Nothing runs in the background; no leases held. Quota brake from corpunum-138 (until 2026-12-10 10:00 EET): no Claude subagents/builders (unverified whether still in force).
+- Nothing runs in the background; no leases held. The 12-08 evening quota brake was cancelled by the owner via corpunum-138 (new brake line 96% weekly, reset 12-10 10:00 EET).
 - Not mine: Greek / multilingual work is the owner's area. [ADR 0030](decisions/0030-english-pivot-translation-adapters.md): core is English-only with translation adapters.
 
 ## 2. Release lines
