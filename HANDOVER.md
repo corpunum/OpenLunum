@@ -12,6 +12,7 @@ Short, current state for seeding a fresh conversation. Update it in the same com
 - Trunk-based, single agent. Push direct to main: `ALLOW_MAIN_COMMIT=1` to commit, `ALLOW_MAIN_PUSH=1` to push, after `pnpm verify` and gitleaks.
 - unumship is watch-only for this repo (it does not queue OpenLunum pushes).
 - Verify: `~/UnumOrchestrator/scripts/lease.sh run heavy-cpu --wait 1800 -- pnpm verify`
+- 12-10 08:2x EET: rig reboot ~08:30 (GPU hung since 01:43), ordered by 138. On resume: run ~/rig-ops/bin/handover-check s-openlunum, WAIT for s-infra's 'GPU healthy' before any GPU job; quota 91% until the 10:00 reset, so only needed work. Nothing in flight, tree clean at origin/main. Pending: n=10 pilot (4 more natural handoffs), runbook check before the Agy seed (HANDOVER due 12-10 18:00).
 - Nothing runs in the background; no leases held. The 12-08 evening quota brake was cancelled by the owner via corpunum-138 (new brake line 96% weekly, reset 12-10 10:00 EET).
 - Not mine: Greek / multilingual work is the owner's area. [ADR 0030](decisions/0030-english-pivot-translation-adapters.md): core is English-only with translation adapters.
 
