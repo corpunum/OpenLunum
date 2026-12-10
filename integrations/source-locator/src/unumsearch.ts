@@ -284,7 +284,13 @@ export class UnumsearchLocator implements SourceLocator {
         }
       }
     }
-    return [...seen.values()].sort((a, b) => b.similarity - a.similarity).slice(0, limit);
+    return [...seen.values()]
+      .sort((a, b) =>
+        (b.similarity - a.similarity)
+        || (a.source < b.source ? -1 : a.source > b.source ? 1 : 0)
+        || ((a.line ?? 0) - (b.line ?? 0))
+      )
+      .slice(0, limit);
   }
 }
 

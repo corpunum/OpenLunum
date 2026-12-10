@@ -66,6 +66,8 @@ export interface NearDuplicateOptions {
   minSimilarity?: number;
   /** Maximum candidates returned (default 10). */
   limit?: number;
+  /** Optional collection / tenant scope for strict isolation. */
+  collection?: string;
 }
 
 export interface SourceLocator {

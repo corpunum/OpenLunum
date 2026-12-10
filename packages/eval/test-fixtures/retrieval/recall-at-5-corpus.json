@@ -1,0 +1,892 @@
+{
+  "version": "1.0.0",
+  "description": "Fixed deterministic multilingual and technical retrieval corpus for Recall@5, strict collection/tenant isolation, deterministic tie-breaking, and immediate deletion visibility regression gates.",
+  "collections": ["tenant-alpha", "tenant-beta", "tenant-gamma"],
+  "languages": ["en", "el", "es", "id"],
+  "documents": [
+    {
+      "id": "alpha-en-01",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "SQLite WAL checkpoint truncates the write-ahead log after batch ingestion completes.",
+      "fingerprint": "lfp:2.1:sha256:alpha001walcheckpoint000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "checkpoint",
+            "roles": {
+              "agent": { "type": "actor", "id": "sqlite_engine" },
+              "theme": { "type": "resource", "id": "wal_log" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-en-02",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "Batch ingestion validates every SQLite WAL transaction atomically before writing records.",
+      "fingerprint": "lfp:2.1:sha256:alpha002batchingest00000000000002",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "validate",
+            "roles": {
+              "agent": { "type": "actor", "id": "sqlite_engine" },
+              "theme": { "type": "resource", "id": "batch_transaction" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-en-03",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "Canonical fingerprint lfp21 pins Unicode 17 normalization for deterministic hashing.",
+      "fingerprint": "lfp:2.1:sha256:alpha003unicodepin000000000000003",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "normalize",
+            "roles": {
+              "agent": { "type": "actor", "id": "fingerprint_engine" },
+              "theme": { "type": "concept", "id": "unicode_17" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-en-04",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "FTS5 trigram index accelerates literal reference grounding across local source repositories.",
+      "fingerprint": "lfp:2.1:sha256:alpha004trigramindex0000000000004",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "index",
+            "roles": {
+              "agent": { "type": "actor", "id": "trigram_locator" },
+              "theme": { "type": "resource", "id": "source_repository" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-en-05",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "Discourse compaction preserves exact numeric literals and SHA-256 pointers during pruning.",
+      "fingerprint": "lfp:2.1:sha256:alpha005discourse0000000000000005",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "preserve",
+            "roles": {
+              "agent": { "type": "actor", "id": "compaction_engine" },
+              "theme": { "type": "concept", "id": "numeric_literals" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-en-06",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "Forbidden object keys like prototype and constructor are rejected recursively before hashing.",
+      "fingerprint": "lfp:2.1:sha256:alpha006forbiddenkeys000000000006",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "reject",
+            "roles": {
+              "agent": { "type": "actor", "id": "validator" },
+              "theme": { "type": "concept", "id": "forbidden_keys" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-el-01",
+      "collection": "tenant-alpha",
+      "language": "el",
+      "text": "Το σημείο ελέγχου SQLite WAL περικόπτει το αρχείο καταγραφής μετά τη μαζική εισαγωγή.",
+      "fingerprint": "lfp:2.1:sha256:alpha001walcheckpoint000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "checkpoint",
+            "roles": {
+              "agent": { "type": "actor", "id": "sqlite_engine" },
+              "theme": { "type": "resource", "id": "wal_log" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-el-02",
+      "collection": "tenant-alpha",
+      "language": "el",
+      "text": "Η κανονική υπογραφή lfp21 κλειδώνει την κανονικοποίηση Unicode 17 για ντετερμινιστικό κατακερματισμό.",
+      "fingerprint": "lfp:2.1:sha256:alpha003unicodepin000000000000003",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "normalize",
+            "roles": {
+              "agent": { "type": "actor", "id": "fingerprint_engine" },
+              "theme": { "type": "concept", "id": "unicode_17" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-es-01",
+      "collection": "tenant-alpha",
+      "language": "es",
+      "text": "El punto de control SQLite WAL trunca el registro tras finalizar la ingesta por lotes.",
+      "fingerprint": "lfp:2.1:sha256:alpha001walcheckpoint000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "checkpoint",
+            "roles": {
+              "agent": { "type": "actor", "id": "sqlite_engine" },
+              "theme": { "type": "resource", "id": "wal_log" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-es-02",
+      "collection": "tenant-alpha",
+      "language": "es",
+      "text": "La compactación del discurso conserva literales numéricos y punteros SHA-256 exactos.",
+      "fingerprint": "lfp:2.1:sha256:alpha005discourse0000000000000005",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "preserve",
+            "roles": {
+              "agent": { "type": "actor", "id": "compaction_engine" },
+              "theme": { "type": "concept", "id": "numeric_literals" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-id-01",
+      "collection": "tenant-alpha",
+      "language": "id",
+      "text": "Titik pemeriksaan SQLite WAL memotong log setelah proses pemasukan batch selesai.",
+      "fingerprint": "lfp:2.1:sha256:alpha001walcheckpoint000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "checkpoint",
+            "roles": {
+              "agent": { "type": "actor", "id": "sqlite_engine" },
+              "theme": { "type": "resource", "id": "wal_log" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha-id-02",
+      "collection": "tenant-alpha",
+      "language": "id",
+      "text": "Indeks trigram FTS5 mempercepat verifikasi referensi literal pada repositori sumber lokal.",
+      "fingerprint": "lfp:2.1:sha256:alpha004trigramindex0000000000004",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "index",
+            "roles": {
+              "agent": { "type": "actor", "id": "trigram_locator" },
+              "theme": { "type": "resource", "id": "source_repository" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+
+    {
+      "id": "beta-en-01",
+      "collection": "tenant-beta",
+      "language": "en",
+      "text": "SQLite WAL checkpoint truncates the write-ahead log after batch ingestion completes.",
+      "fingerprint": "lfp:2.1:sha256:alpha001walcheckpoint000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "checkpoint",
+            "roles": {
+              "agent": { "type": "actor", "id": "sqlite_engine" },
+              "theme": { "type": "resource", "id": "wal_log" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "beta-en-02",
+      "collection": "tenant-beta",
+      "language": "en",
+      "text": "Derived deletion cascade purges semantic indexes and retrieval caches before removing the source.",
+      "fingerprint": "lfp:2.1:sha256:beta002deletioncascade00000000002",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "delete",
+            "roles": {
+              "agent": { "type": "actor", "id": "lifecycle_registry" },
+              "theme": { "type": "collection", "id": "retrieval_caches" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "beta-en-03",
+      "collection": "tenant-beta",
+      "language": "en",
+      "text": "Tenant scope prefixes use SHA-256 digests so cross-tenant indices never collide.",
+      "fingerprint": "lfp:2.1:sha256:beta003tenantprefix00000000000003",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "isolate",
+            "roles": {
+              "agent": { "type": "actor", "id": "tenant_guard" },
+              "theme": { "type": "collection", "id": "tenant_indices" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "beta-en-04",
+      "collection": "tenant-beta",
+      "language": "en",
+      "text": "OAuth2 token rotation invalidates expired refresh sessions across tenant boundaries.",
+      "fingerprint": "lfp:2.1:sha256:beta004oauth2rotation000000000004",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "rotate",
+            "roles": {
+              "agent": { "type": "actor", "id": "auth_service" },
+              "theme": { "type": "resource", "id": "oauth2_tokens" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "beta-el-01",
+      "collection": "tenant-beta",
+      "language": "el",
+      "text": "Η αλυσιδωτή διαγραφή εκκαθαρίζει τους σημασιολογικούς δείκτες και τις κρυφές μνήμες ανάκτησης.",
+      "fingerprint": "lfp:2.1:sha256:beta002deletioncascade00000000002",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "delete",
+            "roles": {
+              "agent": { "type": "actor", "id": "lifecycle_registry" },
+              "theme": { "type": "collection", "id": "retrieval_caches" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "beta-el-02",
+      "collection": "tenant-beta",
+      "language": "el",
+      "text": "Το σημείο ελέγχου SQLite WAL περικόπτει το αρχείο καταγραφής μετά τη μαζική εισαγωγή.",
+      "fingerprint": "lfp:2.1:sha256:alpha001walcheckpoint000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "checkpoint",
+            "roles": {
+              "agent": { "type": "actor", "id": "sqlite_engine" },
+              "theme": { "type": "resource", "id": "wal_log" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "beta-es-01",
+      "collection": "tenant-beta",
+      "language": "es",
+      "text": "La eliminación en cascada purga índices semánticos y cachés de recuperación antes del origen.",
+      "fingerprint": "lfp:2.1:sha256:beta002deletioncascade00000000002",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "delete",
+            "roles": {
+              "agent": { "type": "actor", "id": "lifecycle_registry" },
+              "theme": { "type": "collection", "id": "retrieval_caches" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "beta-id-01",
+      "collection": "tenant-beta",
+      "language": "id",
+      "text": "Penghapusan berantai membersihkan indeks semantik dan cache pencarian sebelum menghapus sumber.",
+      "fingerprint": "lfp:2.1:sha256:beta002deletioncascade00000000002",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "delete",
+            "roles": {
+              "agent": { "type": "actor", "id": "lifecycle_registry" },
+              "theme": { "type": "collection", "id": "retrieval_caches" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+
+    {
+      "id": "gamma-en-01",
+      "collection": "tenant-gamma",
+      "language": "en",
+      "text": "MCP stdio transport serves deterministic JSON-RPC tool responses without external network calls.",
+      "fingerprint": "lfp:2.1:sha256:gamma001mcpstdio0000000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "serve",
+            "roles": {
+              "agent": { "type": "actor", "id": "mcp_server" },
+              "theme": { "type": "resource", "id": "json_rpc_tools" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-en-02",
+      "collection": "tenant-gamma",
+      "language": "en",
+      "text": "MCP tool annotations mark read-only and idempotent pure functions for client safety probes.",
+      "fingerprint": "lfp:2.1:sha256:gamma002mcpannotations0000000002",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "annotate",
+            "roles": {
+              "agent": { "type": "actor", "id": "mcp_server" },
+              "theme": { "type": "concept", "id": "pure_functions" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-el-01",
+      "collection": "tenant-gamma",
+      "language": "el",
+      "text": "Ο διακομιστής MCP stdio εξυπηρετεί ντετερμινιστικές αποκρίσεις JSON-RPC χωρίς κλήσεις δικτύου.",
+      "fingerprint": "lfp:2.1:sha256:gamma001mcpstdio0000000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "serve",
+            "roles": {
+              "agent": { "type": "actor", "id": "mcp_server" },
+              "theme": { "type": "resource", "id": "json_rpc_tools" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-es-01",
+      "collection": "tenant-gamma",
+      "language": "es",
+      "text": "El transporte MCP stdio entrega respuestas JSON-RPC deterministas sin llamadas de red externas.",
+      "fingerprint": "lfp:2.1:sha256:gamma001mcpstdio0000000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "serve",
+            "roles": {
+              "agent": { "type": "actor", "id": "mcp_server" },
+              "theme": { "type": "resource", "id": "json_rpc_tools" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-id-01",
+      "collection": "tenant-gamma",
+      "language": "id",
+      "text": "Transportasi MCP stdio melayani respons JSON-RPC deterministik tanpa panggilan jaringan eksternal.",
+      "fingerprint": "lfp:2.1:sha256:gamma001mcpstdio0000000000000001",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "serve",
+            "roles": {
+              "agent": { "type": "actor", "id": "mcp_server" },
+              "theme": { "type": "resource", "id": "json_rpc_tools" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-tie-03",
+      "collection": "tenant-gamma",
+      "language": "en",
+      "text": "Deterministic tiebreak shard omega processes ranked recall queries.",
+      "fingerprint": "lfp:2.1:sha256:gamma003tiebreak0000000000000003",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "rank",
+            "roles": {
+              "agent": { "type": "actor", "id": "tiebreak_worker" },
+              "theme": { "type": "concept", "id": "recall_queries" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-tie-01",
+      "collection": "tenant-gamma",
+      "language": "en",
+      "text": "Deterministic tiebreak shard alpha processes ranked recall queries.",
+      "fingerprint": "lfp:2.1:sha256:gamma003tiebreak0000000000000003",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "rank",
+            "roles": {
+              "agent": { "type": "actor", "id": "tiebreak_worker" },
+              "theme": { "type": "concept", "id": "recall_queries" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-tie-02",
+      "collection": "tenant-gamma",
+      "language": "en",
+      "text": "Deterministic tiebreak shard beta processes ranked recall queries.",
+      "fingerprint": "lfp:2.1:sha256:gamma003tiebreak0000000000000003",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "rank",
+            "roles": {
+              "agent": { "type": "actor", "id": "tiebreak_worker" },
+              "theme": { "type": "concept", "id": "recall_queries" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "gamma-tie-04",
+      "collection": "tenant-gamma",
+      "language": "en",
+      "text": "Deterministic tiebreak shard delta processes ranked recall queries.",
+      "fingerprint": "lfp:2.1:sha256:gamma003tiebreak0000000000000003",
+      "sem": {
+        "schema": "lunum-sem/0.1-draft",
+        "world": "real",
+        "kind": "statement",
+        "clauses": [
+          {
+            "predicate": "rank",
+            "roles": {
+              "agent": { "type": "actor", "id": "tiebreak_worker" },
+              "theme": { "type": "concept", "id": "recall_queries" }
+            },
+            "negated": false
+          }
+        ]
+      }
+    }
+  ],
+  "lexicalQueries": [
+    {
+      "id": "q-alpha-en-wal",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "SQLite WAL checkpoint batch ingestion",
+      "expectedRelevantIds": ["alpha-en-01", "alpha-en-02"],
+      "forbiddenLeakIds": ["beta-en-01"]
+    },
+    {
+      "id": "q-alpha-en-unicode",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "fingerprint lfp21 Unicode 17 deterministic hashing",
+      "expectedRelevantIds": ["alpha-en-03"],
+      "forbiddenLeakIds": ["beta-en-01", "gamma-en-01"]
+    },
+    {
+      "id": "q-alpha-en-trigram",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "FTS5 trigram index literal reference grounding",
+      "expectedRelevantIds": ["alpha-en-04"],
+      "forbiddenLeakIds": ["beta-en-02", "gamma-en-01"]
+    },
+    {
+      "id": "q-alpha-en-discourse",
+      "collection": "tenant-alpha",
+      "language": "en",
+      "text": "discourse compaction numeric literals SHA-256 pointers",
+      "expectedRelevantIds": ["alpha-en-05"],
+      "forbiddenLeakIds": ["beta-en-03"]
+    },
+    {
+      "id": "q-alpha-el-wal",
+      "collection": "tenant-alpha",
+      "language": "el",
+      "text": "σημείο ελέγχου SQLite WAL μαζική εισαγωγή",
+      "expectedRelevantIds": ["alpha-el-01"],
+      "forbiddenLeakIds": ["beta-el-02"]
+    },
+    {
+      "id": "q-alpha-el-unicode",
+      "collection": "tenant-alpha",
+      "language": "el",
+      "text": "υπογραφή lfp21 κανονικοποίηση Unicode 17",
+      "expectedRelevantIds": ["alpha-el-02"],
+      "forbiddenLeakIds": ["beta-el-01", "gamma-el-01"]
+    },
+    {
+      "id": "q-alpha-es-wal",
+      "collection": "tenant-alpha",
+      "language": "es",
+      "text": "punto de control SQLite WAL ingesta por lotes",
+      "expectedRelevantIds": ["alpha-es-01"],
+      "forbiddenLeakIds": ["beta-es-01", "gamma-es-01"]
+    },
+    {
+      "id": "q-alpha-es-discourse",
+      "collection": "tenant-alpha",
+      "language": "es",
+      "text": "compactación discurso literales numéricos SHA-256",
+      "expectedRelevantIds": ["alpha-es-02"],
+      "forbiddenLeakIds": ["beta-es-01"]
+    },
+    {
+      "id": "q-alpha-id-wal",
+      "collection": "tenant-alpha",
+      "language": "id",
+      "text": "titik pemeriksaan SQLite WAL pemasukan batch",
+      "expectedRelevantIds": ["alpha-id-01"],
+      "forbiddenLeakIds": ["beta-id-01", "gamma-id-01"]
+    },
+    {
+      "id": "q-alpha-id-trigram",
+      "collection": "tenant-alpha",
+      "language": "id",
+      "text": "indeks trigram FTS5 verifikasi referensi literal",
+      "expectedRelevantIds": ["alpha-id-02"],
+      "forbiddenLeakIds": ["beta-id-01"]
+    },
+    {
+      "id": "q-beta-en-deletion",
+      "collection": "tenant-beta",
+      "language": "en",
+      "text": "deletion cascade semantic indexes retrieval caches",
+      "expectedRelevantIds": ["beta-en-02"],
+      "forbiddenLeakIds": ["alpha-en-01", "alpha-en-04"]
+    },
+    {
+      "id": "q-beta-en-oauth",
+      "collection": "tenant-beta",
+      "language": "en",
+      "text": "OAuth2 token rotation expired refresh sessions",
+      "expectedRelevantIds": ["beta-en-04"],
+      "forbiddenLeakIds": ["alpha-en-01", "gamma-en-01"]
+    },
+    {
+      "id": "q-beta-el-deletion",
+      "collection": "tenant-beta",
+      "language": "el",
+      "text": "αλυσιδωτή διαγραφή σημασιολογικούς δείκτες κρυφές μνήμες",
+      "expectedRelevantIds": ["beta-el-01"],
+      "forbiddenLeakIds": ["alpha-el-01", "gamma-el-01"]
+    },
+    {
+      "id": "q-beta-es-deletion",
+      "collection": "tenant-beta",
+      "language": "es",
+      "text": "eliminación en cascada índices semánticos cachés",
+      "expectedRelevantIds": ["beta-es-01"],
+      "forbiddenLeakIds": ["alpha-es-01", "gamma-es-01"]
+    },
+    {
+      "id": "q-beta-id-deletion",
+      "collection": "tenant-beta",
+      "language": "id",
+      "text": "penghapusan berantai indeks semantik cache pencarian",
+      "expectedRelevantIds": ["beta-id-01"],
+      "forbiddenLeakIds": ["alpha-id-01", "gamma-id-01"]
+    },
+    {
+      "id": "q-gamma-en-mcp",
+      "collection": "tenant-gamma",
+      "language": "en",
+      "text": "MCP stdio JSON-RPC deterministic tool annotations",
+      "expectedRelevantIds": ["gamma-en-01", "gamma-en-02"],
+      "forbiddenLeakIds": ["alpha-en-01", "beta-en-01"]
+    },
+    {
+      "id": "q-gamma-el-mcp",
+      "collection": "tenant-gamma",
+      "language": "el",
+      "text": "διακομιστής MCP stdio αποκρίσεις JSON-RPC",
+      "expectedRelevantIds": ["gamma-el-01"],
+      "forbiddenLeakIds": ["alpha-el-01", "beta-el-01"]
+    },
+    {
+      "id": "q-gamma-es-mcp",
+      "collection": "tenant-gamma",
+      "language": "es",
+      "text": "transporte MCP stdio respuestas JSON-RPC deterministas",
+      "expectedRelevantIds": ["gamma-es-01"],
+      "forbiddenLeakIds": ["alpha-es-01", "beta-es-01"]
+    },
+    {
+      "id": "q-gamma-id-mcp",
+      "collection": "tenant-gamma",
+      "language": "id",
+      "text": "transportasi MCP stdio respons JSON-RPC deterministik",
+      "expectedRelevantIds": ["gamma-id-01"],
+      "forbiddenLeakIds": ["alpha-id-01", "beta-id-01"]
+    }
+  ],
+  "crossLingualQueries": [
+    {
+      "id": "cl-alpha-en-to-el",
+      "collection": "tenant-alpha",
+      "queryLanguage": "en",
+      "targetLanguage": "el",
+      "sourceDocId": "alpha-en-01",
+      "expectedRelevantIds": ["alpha-el-01"],
+      "forbiddenLeakIds": ["beta-el-02"]
+    },
+    {
+      "id": "cl-alpha-el-to-en",
+      "collection": "tenant-alpha",
+      "queryLanguage": "el",
+      "targetLanguage": "en",
+      "sourceDocId": "alpha-el-02",
+      "expectedRelevantIds": ["alpha-en-03"],
+      "forbiddenLeakIds": ["beta-en-01"]
+    },
+    {
+      "id": "cl-alpha-en-to-es",
+      "collection": "tenant-alpha",
+      "queryLanguage": "en",
+      "targetLanguage": "es",
+      "sourceDocId": "alpha-en-05",
+      "expectedRelevantIds": ["alpha-es-02"],
+      "forbiddenLeakIds": ["beta-es-01"]
+    },
+    {
+      "id": "cl-alpha-en-to-id",
+      "collection": "tenant-alpha",
+      "queryLanguage": "en",
+      "targetLanguage": "id",
+      "sourceDocId": "alpha-en-04",
+      "expectedRelevantIds": ["alpha-id-02"],
+      "forbiddenLeakIds": ["beta-id-01"]
+    },
+    {
+      "id": "cl-beta-en-to-el",
+      "collection": "tenant-beta",
+      "queryLanguage": "en",
+      "targetLanguage": "el",
+      "sourceDocId": "beta-en-02",
+      "expectedRelevantIds": ["beta-el-01"],
+      "forbiddenLeakIds": ["alpha-el-01"]
+    },
+    {
+      "id": "cl-beta-en-to-es",
+      "collection": "tenant-beta",
+      "queryLanguage": "en",
+      "targetLanguage": "es",
+      "sourceDocId": "beta-en-02",
+      "expectedRelevantIds": ["beta-es-01"],
+      "forbiddenLeakIds": ["alpha-es-01"]
+    },
+    {
+      "id": "cl-beta-en-to-id",
+      "collection": "tenant-beta",
+      "queryLanguage": "en",
+      "targetLanguage": "id",
+      "sourceDocId": "beta-en-02",
+      "expectedRelevantIds": ["beta-id-01"],
+      "forbiddenLeakIds": ["alpha-id-01"]
+    },
+    {
+      "id": "cl-gamma-en-to-el",
+      "collection": "tenant-gamma",
+      "queryLanguage": "en",
+      "targetLanguage": "el",
+      "sourceDocId": "gamma-en-01",
+      "expectedRelevantIds": ["gamma-el-01"],
+      "forbiddenLeakIds": ["alpha-el-01", "beta-el-01"]
+    }
+  ],
+  "tieBreakCase": {
+    "collection": "tenant-gamma",
+    "language": "en",
+    "queryText": "deterministic tiebreak shard processes ranked recall queries",
+    "sourceDocId": "gamma-tie-01",
+    "expectedOrderedIds": ["gamma-tie-01", "gamma-tie-02", "gamma-tie-03", "gamma-tie-04"]
+  },
+  "deletionCase": {
+    "targetDocId": "alpha-en-01",
+    "targetCollection": "tenant-alpha",
+    "mirrorDocId": "beta-en-01",
+    "mirrorCollection": "tenant-beta",
+    "language": "en",
+    "queryText": "SQLite WAL checkpoint truncates write-ahead log batch ingestion",
+    "remainingRelevantId": "alpha-en-02"
+  }
+}

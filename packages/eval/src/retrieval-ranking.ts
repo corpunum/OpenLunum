@@ -73,5 +73,5 @@ export function rankResults(
       signals: r.signals,
       compositeScore: computeRankedScore(r.semanticScore, r.signals, weights),
     }))
-    .sort((a, b) => b.compositeScore - a.compositeScore);
+    .sort((a, b) => (b.compositeScore - a.compositeScore) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

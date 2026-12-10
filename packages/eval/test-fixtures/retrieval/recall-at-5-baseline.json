@@ -1,0 +1,43 @@
+{
+  "version": "1.0.0",
+  "corpusVersion": "1.0.0",
+  "corpusPath": "packages/eval/test-fixtures/retrieval/recall-at-5-corpus.json",
+  "corpusSha256": "230c989105fa708e666d7c2379c9fe8316474f9d8f01bdd559c1bf1be618c9f2",
+  "k": 5,
+  "thresholds": {
+    "minOverallRecallAt5": 0.95,
+    "minCrossLingualRecallAt5": 0.95,
+    "minRecallAt5ByLanguage": {
+      "en": 0.95,
+      "el": 0.95,
+      "es": 0.95,
+      "id": 0.95
+    },
+    "minRecallAt5ByCollection": {
+      "tenant-alpha": 0.95,
+      "tenant-beta": 0.95,
+      "tenant-gamma": 0.95
+    },
+    "maxCrossCollectionLeaks": 0,
+    "maxStaleDeletionHits": 0
+  },
+  "recordedMetrics": {
+    "lexicalQueryCount": 19,
+    "crossLingualQueryCount": 8,
+    "overallRecallAt5": 1.0,
+    "crossLingualRecallAt5": 1.0,
+    "recallAt5ByLanguage": {
+      "en": 1.0,
+      "el": 1.0,
+      "es": 1.0,
+      "id": 1.0
+    },
+    "recallAt5ByCollection": {
+      "tenant-alpha": 1.0,
+      "tenant-beta": 1.0,
+      "tenant-gamma": 1.0
+    },
+    "crossCollectionLeaks": 0,
+    "staleDeletionHits": 0
+  }
+}

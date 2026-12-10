@@ -203,3 +203,90 @@ test('UnumsearchLocator.nearDuplicates scores matched lines by trigram overlap',
   assert.equal(hits[0].line, 2);
   assert.ok(hits[0].similarity > 0.8);
 });
+
+test('TrigramIndex.delete removes document and postings immediately without leaking stale hits', () => {
+  const index = new TrigramIndex();
+  index.add('doc-a', 'SQLite WAL checkpoint truncates the write-ahead log after batch ingestion.', 'a');
+  index.add('doc-b', 'SQLite WAL checkpoint truncates the write-ahead log after batch ingestion!', 'b');
+  assert.equal(index.size, 2);
+  assert.equal(index.has('doc-a'), true);
+
+  const before = index.candidates('SQLite WAL checkpoint truncates the write-ahead log after batch ingestion.', { minSimilarity: 0.5 });
+  assert.deepEqual(before.map((h) => h.id), ['doc-a', 'doc-b']);
+
+  assert.equal(index.delete('doc-a'), true);
+  assert.equal(index.delete('doc-a'), false);
+  assert.equal(index.has('doc-a'), false);
+  assert.equal(index.size, 1);
+
+  const after = index.candidates('SQLite WAL checkpoint truncates the write-ahead log after batch ingestion.', { minSimilarity: 0.5 });
+  assert.deepEqual(after.map((h) => h.id), ['doc-b']);
+});
+
+test('InMemoryLocator enforces collection isolation, deterministic tie-breaking, and immediate deletion visibility', async () => {
+  const sharedLine = 'export function searchConversationText() { return "wal_checkpoint"; }';
+  const locatorForward = new InMemoryLocator([
+    { id: 'repo/a-alpha.ts', collection: 'tenant-a', text: sharedLine },
+    { id: 'repo/b-alpha.ts', collection: 'tenant-a', text: sharedLine },
+    { id: 'repo/c-beta.ts', collection: 'tenant-b', text: sharedLine },
+  ]);
+  const locatorReversed = new InMemoryLocator([
+    { id: 'repo/c-beta.ts', collection: 'tenant-b', text: sharedLine },
+    { id: 'repo/b-alpha.ts', collection: 'tenant-a', text: sharedLine },
+    { id: 'repo/a-alpha.ts', collection: 'tenant-a', text: sharedLine },
+  ]);
+
+  // 1. Strict collection isolation: tenant-a NEVER leaks tenant-b across exists, locate, nearDuplicates
+  const existsA = await locatorForward.exists('searchConversationText', 'identifier', { collection: 'tenant-a' });
+  assert.equal(existsA.status, 'found');
+  assert.deepEqual(existsA.locations.map((l) => l.file), ['repo/a-alpha.ts', 'repo/b-alpha.ts']);
+
+  const existsB = await locatorForward.exists('searchConversationText', 'identifier', { collection: 'tenant-b' });
+  assert.equal(existsB.status, 'found');
+  assert.deepEqual(existsB.locations.map((l) => l.file), ['repo/c-beta.ts']);
+
+  const existsUnknown = await locatorForward.exists('searchConversationText', 'identifier', { collection: 'tenant-unknown' });
+  assert.equal(existsUnknown.status, 'not_found');
+
+  const nearA = await locatorForward.nearDuplicates(sharedLine, { collection: 'tenant-a', minSimilarity: 0.5 });
+  assert.deepEqual(nearA.map((n) => n.source), ['repo/a-alpha.ts', 'repo/b-alpha.ts']);
+
+  // 2. Deterministic tie-breaking independent of insertion order
+  const existsAReversed = await locatorReversed.exists('searchConversationText', 'identifier', { collection: 'tenant-a' });
+  assert.deepEqual(existsAReversed.locations.map((l) => l.file), ['repo/a-alpha.ts', 'repo/b-alpha.ts']);
+  const nearAReversed = await locatorReversed.nearDuplicates(sharedLine, { collection: 'tenant-a', minSimilarity: 0.5 });
+  assert.deepEqual(nearAReversed.map((n) => n.source), ['repo/a-alpha.ts', 'repo/b-alpha.ts']);
+
+  // 3. Immediate deletion visibility (invalidates existsCache and TrigramIndex postings)
+  assert.equal(locatorForward.delete('repo/a-alpha.ts'), true);
+  assert.equal(locatorForward.has('repo/a-alpha.ts'), false);
+  const existsAfterDelete = await locatorForward.exists('searchConversationText', 'identifier', { collection: 'tenant-a' });
+  assert.deepEqual(existsAfterDelete.locations.map((l) => l.file), ['repo/b-alpha.ts']);
+  const nearAfterDelete = await locatorForward.nearDuplicates(sharedLine, { collection: 'tenant-a', minSimilarity: 0.5 });
+  assert.deepEqual(nearAfterDelete.map((n) => n.source), ['repo/b-alpha.ts']);
+
+  // Mirror in tenant-b remains unaffected
+  const existsBAfter = await locatorForward.exists('searchConversationText', 'identifier', { collection: 'tenant-b' });
+  assert.deepEqual(existsBAfter.locations.map((l) => l.file), ['repo/c-beta.ts']);
+});
+
+test('UnumsearchLocator.nearDuplicates breaks equal-similarity ties deterministically by source and line', async () => {
+  const line = 'BM25-ranked messages matching every meaningful keyword of the technical query.';
+  const locator1 = new UnumsearchLocator({
+    transport: fakeDaemon({
+      '/repo/z.md': `intro\n${line}\n${line}`,
+      '/repo/a.md': `${line}\nfooter`,
+    }),
+  });
+  const locator2 = new UnumsearchLocator({
+    transport: fakeDaemon({
+      '/repo/a.md': `${line}\nfooter`,
+      '/repo/z.md': `intro\n${line}\n${line}`,
+    }),
+  });
+  const h1 = await locator1.nearDuplicates(line, { minSimilarity: 0.8, limit: 5 });
+  const h2 = await locator2.nearDuplicates(line, { minSimilarity: 0.8, limit: 5 });
+  const keys = (hits) => hits.map((h) => `${h.source}:${h.line}`);
+  assert.deepEqual(keys(h1), ['/repo/a.md:1', '/repo/z.md:2', '/repo/z.md:3']);
+  assert.deepEqual(keys(h2), keys(h1));
+});

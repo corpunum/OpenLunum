@@ -25,6 +25,8 @@ export interface CrossLingualQuery {
   queryLanguage: LanguageCode;
   /** Target language to retrieve from */
   targetLanguage: LanguageCode;
+  /** Optional collection / tenant scope for strict isolation */
+  collection?: string;
   /** Optional candidate Sem for this conditional matcher evaluation. */
   querySem?: LunumSem;
   /** Expected record IDs that are semantically equivalent */
@@ -109,48 +111,135 @@ export interface CrossLingualReport {
  * Stores physical records separately from semantic identity. Conditional
  * matcher scoring is performed against a supplied query Sem.
  */
+function compareCodeUnits(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function resolveRecordCollection(record: LunumRecord, explicit?: string): string {
+  if (explicit !== undefined) return explicit;
+  const meta = record.meta as Record<string, unknown> | undefined;
+  if (typeof meta?.collection === 'string' && meta.collection.length > 0) return meta.collection;
+  if (typeof meta?.tenantId === 'string' && meta.tenantId.length > 0) return meta.tenantId;
+  return 'default';
+}
+
 export class CrossLingualIndex {
   private records: Map<string, LunumRecord> = new Map();
   private baseIds: Map<string, string> = new Map();
-  private languageIndex: Map<LanguageCode, string[]> = new Map();
+  private recordLanguages: Map<string, LanguageCode> = new Map();
+  private recordCollections: Map<string, string> = new Map();
+  private languageIndex: Map<LanguageCode, Set<string>> = new Map();
+  private collectionIndex: Map<string, Set<string>> = new Map();
+  private nextCollisionSuffix = 0;
 
   /**
    * Add records to the index.
-   * Records use a physical id and are additionally grouped by language.
+   * Records use a physical id and are additionally grouped by language and collection.
    */
-  add(records: LunumRecord[]): void {
-    for (const [index, record] of records.entries()) {
+  add(records: LunumRecord[], options: { collection?: string } = {}): string[] {
+    const addedIds: string[] = [];
+    for (const record of records) {
       const baseId = (record.meta.recordId as string | undefined) || record.source.ref || record.fingerprint || crypto.randomUUID();
-      const id = this.records.has(baseId) ? `${baseId}#${index}` : baseId;
+      let id = baseId;
+      while (this.records.has(id)) {
+        id = `${baseId}#${this.nextCollisionSuffix++}`;
+      }
+      const lang = (record.source.language as LanguageCode) || 'en';
+      const collection = resolveRecordCollection(record, options.collection);
+
       this.records.set(id, record);
       this.baseIds.set(id, baseId);
+      this.recordLanguages.set(id, lang);
+      this.recordCollections.set(id, collection);
 
-      // Index by language
-      const lang = (record.source.language as LanguageCode) || 'en';
-      if (!this.languageIndex.has(lang)) {
-        this.languageIndex.set(lang, []);
+      let langSet = this.languageIndex.get(lang);
+      if (!langSet) {
+        langSet = new Set();
+        this.languageIndex.set(lang, langSet);
       }
-      this.languageIndex.get(lang)!.push(id);
+      langSet.add(id);
 
+      let collSet = this.collectionIndex.get(collection);
+      if (!collSet) {
+        collSet = new Set();
+        this.collectionIndex.set(collection, collSet);
+      }
+      collSet.add(id);
+      addedIds.push(id);
     }
+    return addedIds;
+  }
+
+  /**
+   * Delete a record immediately from all primary and secondary indexes.
+   */
+  delete(id: string): boolean {
+    if (!this.records.has(id)) return false;
+    this.records.delete(id);
+    this.baseIds.delete(id);
+
+    const lang = this.recordLanguages.get(id);
+    this.recordLanguages.delete(id);
+    if (lang !== undefined) {
+      const langSet = this.languageIndex.get(lang);
+      if (langSet) {
+        langSet.delete(id);
+        if (langSet.size === 0) this.languageIndex.delete(lang);
+      }
+    }
+
+    const coll = this.recordCollections.get(id);
+    this.recordCollections.delete(id);
+    if (coll !== undefined) {
+      const collSet = this.collectionIndex.get(coll);
+      if (collSet) {
+        collSet.delete(id);
+        if (collSet.size === 0) this.collectionIndex.delete(coll);
+      }
+    }
+    return true;
+  }
+
+  /** Check whether a physical record ID is currently indexed. */
+  has(id: string): boolean {
+    return this.records.has(id);
+  }
+
+  /** Get the collection owning a physical record ID. */
+  getCollection(id: string): string | undefined {
+    return this.recordCollections.get(id);
   }
 
   /** Conditional Sem matcher. Raw-text extraction belongs to raw-text-retrieval.ts. */
-  retrieve(querySem: LunumSem, targetLanguage: LanguageCode, maxResults: number): Array<{ id: string; record: LunumRecord; score: number }> {
+  retrieve(
+    querySem: LunumSem,
+    targetLanguage: LanguageCode,
+    maxResults: number,
+    options: { collection?: string } = {}
+  ): Array<{ id: string; record: LunumRecord; score: number }> {
+    const allowedIds = options.collection !== undefined ? this.collectionIndex.get(options.collection) : undefined;
+    if (options.collection !== undefined && (!allowedIds || allowedIds.size === 0)) {
+      return [];
+    }
     const near = new NearSemanticFingerprintGenerator(0.8);
-    return this.getIdsByLanguage(targetLanguage).flatMap((id) => {
+    return this.getIdsByLanguage(targetLanguage, options.collection).flatMap((id) => {
       const record = this.getById(id);
       if (!record) return [];
       const comparison = near.compareSem(querySem, record.sem);
       return comparison.similar ? [{ id, record, score: comparison.similarity }] : [];
-    }).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, maxResults);
+    }).sort((a, b) => (b.score - a.score) || compareCodeUnits(a.id, b.id)).slice(0, maxResults);
   }
 
   /**
-   * Get all record IDs for a specific language.
+   * Get all record IDs for a specific language (optionally scoped to a collection).
    */
-  getIdsByLanguage(lang: LanguageCode): string[] {
-    return this.languageIndex.get(lang) || [];
+  getIdsByLanguage(lang: LanguageCode, collection?: string): string[] {
+    const langSet = this.languageIndex.get(lang);
+    if (!langSet || langSet.size === 0) return [];
+    if (collection === undefined) return Array.from(langSet);
+    const collSet = this.collectionIndex.get(collection);
+    if (!collSet || collSet.size === 0) return [];
+    return Array.from(langSet).filter((id) => collSet.has(id));
   }
 
   /**
@@ -176,14 +265,20 @@ export class CrossLingualIndex {
   getStats(): {
     totalRecords: number;
     recordsByLanguage: Record<LanguageCode, number>;
+    recordsByCollection: Record<string, number>;
   } {
     const recordsByLanguage: Record<LanguageCode, number> = {};
     for (const [lang, ids] of this.languageIndex.entries()) {
-      recordsByLanguage[lang] = ids.length;
+      recordsByLanguage[lang] = ids.size;
+    }
+    const recordsByCollection: Record<string, number> = {};
+    for (const [coll, ids] of this.collectionIndex.entries()) {
+      recordsByCollection[coll] = ids.size;
     }
     return {
       totalRecords: this.records.size,
-      recordsByLanguage
+      recordsByLanguage,
+      recordsByCollection,
     };
   }
 }
@@ -235,9 +330,10 @@ function evaluateQuery(
   // This module is a conditional matcher: callers that do not provide a
   // query Sem are legacy gold-assisted fixtures, not raw-text evidence.
   const matches = query.querySem
-    ? index.retrieve(query.querySem, query.targetLanguage, maxResults)
-    : index.getIdsByLanguage(query.targetLanguage)
+    ? index.retrieve(query.querySem, query.targetLanguage, maxResults, query.collection !== undefined ? { collection: query.collection } : {})
+    : index.getIdsByLanguage(query.targetLanguage, query.collection)
       .filter((id) => query.expectedIds.includes(id) || query.expectedIds.includes(index.getBaseId(id)))
+      .sort(compareCodeUnits)
       .slice(0, maxResults)
       .flatMap((id) => { const record = index.getById(id); return record ? [{ id, record, score: 1 }] : []; });
   const retrieved: CrossLingualResult[] = [];

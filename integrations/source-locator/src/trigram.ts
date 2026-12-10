@@ -48,6 +48,8 @@ export class TrigramIndex<T = string> {
 
   get size(): number { return this.docs.size; }
 
+  has(id: string): boolean { return this.docs.has(id); }
+
   add(id: string, text: string, value: T): void {
     if (this.docs.has(id)) throw new Error(`duplicate id: ${id}`);
     const grams = trigramSet(text);
@@ -56,6 +58,20 @@ export class TrigramIndex<T = string> {
       const list = this.postings.get(g);
       if (list) list.push(id); else this.postings.set(g, [id]);
     }
+  }
+
+  delete(id: string): boolean {
+    const doc = this.docs.get(id);
+    if (!doc) return false;
+    this.docs.delete(id);
+    for (const g of doc.grams) {
+      const list = this.postings.get(g);
+      if (!list) continue;
+      const idx = list.indexOf(id);
+      if (idx >= 0) list.splice(idx, 1);
+      if (list.length === 0) this.postings.delete(g);
+    }
+    return true;
   }
 
   candidates(text: string, { minSimilarity = 0.5, limit = 10, exclude }: { minSimilarity?: number; limit?: number; exclude?: (id: string, value: T) => boolean } = {}): TrigramCandidate<T>[] {

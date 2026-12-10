@@ -245,7 +245,7 @@ export async function runRawTextRetrievalEvaluation(input: {
       if (score >= threshold) candidates.push({ id: entry.memory.id, score, exact });
       else if (query.expectedMemoryIds.includes(entry.memory.id)) matchingFailures.push(entry.memory.id);
     }
-    candidates.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+    candidates.sort((a, b) => (b.score - a.score) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const retrievedMemoryIds = candidates.slice(0, topK).map((candidate) => candidate.id);
     const retrieved = candidates.slice(0, topK);
     const exactRetrievedMemoryIds = retrieved.filter((candidate) => candidate.exact).map((candidate) => candidate.id);

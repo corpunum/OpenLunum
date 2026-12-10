@@ -11,6 +11,6 @@ export type {
   GroundedReference, GroundingReport, GroundingStatus, GroundOptions, NearDuplicatePair, NearDuplicateUnitOptions, UnitRef,
 } from './ground.js';
 export { InMemoryLocator } from './memory.js';
-export type { MemoryDocument } from './memory.js';
+export type { MemoryDocument, MemoryLookupOptions } from './memory.js';
 export { DEFAULT_UNUMSEARCH_URL, rootsFromUnits, UnumsearchLocator } from './unumsearch.js';
 export type { UnumsearchLocatorOptions, UnumsearchTransport } from './unumsearch.js';
