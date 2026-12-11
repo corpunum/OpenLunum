@@ -1199,3 +1199,8 @@ export type {
   AdoptionStageSummary,
   AdoptionCompatibilityReport,
 } from './adoption-compatibility-testing.js';
+
+// Offline evaluation mathematics
+export * as info_theory from './info-theory.js';
+export * as embedding_geometry from './embedding-geometry.js';
+export * as retrieval_stats from './retrieval-stats.js';
