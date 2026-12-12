@@ -1211,3 +1211,4 @@ export * as retrieval_fusion_calibration from './retrieval-fusion-calibration.js
 export * as drift_changepoint from './drift-changepoint.js';
 export * as hierarchical_bootstrap from './hierarchical-bootstrap.js';
 export * as item_response_diagnostics from './item-response-diagnostics.js';
+export * as sequential_eval_gate from './sequential-eval-gate.js';
