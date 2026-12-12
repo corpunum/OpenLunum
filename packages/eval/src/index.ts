@@ -1208,3 +1208,4 @@ export * as exchange_packing from './exchange-packing.js';
 export * as evidence_graph from './evidence-graph.js';
 export * as causal_counterfactual from './causal-counterfactual.js';
 export * as retrieval_fusion_calibration from './retrieval-fusion-calibration.js';
+export * as drift_changepoint from './drift-changepoint.js';
