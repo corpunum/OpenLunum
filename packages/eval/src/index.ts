@@ -1220,3 +1220,4 @@ export * as judge_debias_arena from './judge-debias-arena.js';
 export * as causal_ablation_did from './causal-ablation-did.js';
 export * as adversarial_robustness_redteam from './adversarial-robustness-redteam.js';
 export * as bayesian_hierarchical_eval from './bayesian-hierarchical-eval.js';
+export * as synthetic_data_quality_auditor from './synthetic-data-quality-auditor.js';
