@@ -1206,3 +1206,4 @@ export * as embedding_geometry from './embedding-geometry.js';
 export * as retrieval_stats from './retrieval-stats.js';
 export * as exchange_packing from './exchange-packing.js';
 export * as evidence_graph from './evidence-graph.js';
+export * as causal_counterfactual from './causal-counterfactual.js';
