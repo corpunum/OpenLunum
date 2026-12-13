@@ -5,6 +5,7 @@ import type { LunumSem } from '@corpunum/lunum';
 import { findWorkspaceRoot, readJson, writeJson } from './io.js';
 import { computeThresholdSweep, scorePairs, type LabeledPair } from './threshold-sweep.js';
 import { extractStructuredJson } from './parse-experiment.js';
+import { fitPlatt, kendallTauB, plattProbability } from './retrieval-fusion-calibration.js';
 
 interface RawExtraction { id: string; kind: 'memory' | 'query'; valid: boolean; rawOutput: string }
 interface RetrievalReport { queryResults: Array<{ queryId: string; expectedMemoryIds: string[] }>; metrics: Record<string, unknown> }
@@ -43,6 +44,20 @@ export async function runStage2ThresholdCalibration(): Promise<string> {
   }
   const scored = scorePairs(pairs);
   const sweep = computeThresholdSweep(scored, THRESHOLDS);
+  const scores = scored.map((pair) => pair.similarity);
+  const binaryLabels = scored.map((pair) => (pair.label === 'positive' ? 1 : 0));
+  const plattCalibration = scores.length >= 2 && binaryLabels.some((v) => v === 1) && binaryLabels.some((v) => v === 0)
+    ? (() => {
+        const fit = fitPlatt(scores, binaryLabels);
+        const calibrated = scores.map((s) => plattProbability(s, fit));
+        return {
+          a: fit.a,
+          b: fit.b,
+          rankCorrelationTau: kendallTauB(scores, calibrated),
+          meanCalibratedPositive: calibrated.filter((_, i) => binaryLabels[i] === 1).reduce((s, v) => s + v, 0) / Math.max(1, binaryLabels.filter((v) => v === 1).length),
+        };
+      })()
+    : null;
   const falsePositivesAt08 = scored.filter((pair) => pair.label === 'negative' && pair.similarity >= 0.8).map((pair) => ({ id: pair.id, similarity: pair.similarity, hardCompatible: pair.hardCompatible }));
   const criticalItems = (await readFile(path.join(root, 'datasets/adversarial/critical-semantic-differences-v1.jsonl'), 'utf8')).split(/\r?\n/u).filter(Boolean).map((line) => JSON.parse(line) as CriticalPair);
   const criticalGenerator = new NearSemanticFingerprintGenerator(0.8);
@@ -52,7 +67,7 @@ export async function runStage2ThresholdCalibration(): Promise<string> {
   });
   const output = path.join(root, 'reports/experiments/threshold-sweep', `stage2-extracted-${new Date().toISOString().replace(/[:.]/gu, '-')}`);
   await mkdir(output, { recursive: true });
-  await writeJson(path.join(output, 'summary.json'), { version: 'stage2-threshold-calibration/0.1', sourceRun: path.relative(root, run), extractionFailures, pairCounts: { total: pairs.length, positive: pairs.filter((pair) => pair.label === 'positive').length, negative: pairs.filter((pair) => pair.label === 'negative').length }, sweep, falsePositivesAt08, critical, sourceMetrics: report.metrics });
+  await writeJson(path.join(output, 'summary.json'), { version: 'stage2-threshold-calibration/0.1', sourceRun: path.relative(root, run), extractionFailures, pairCounts: { total: pairs.length, positive: pairs.filter((pair) => pair.label === 'positive').length, negative: pairs.filter((pair) => pair.label === 'negative').length }, sweep, plattCalibration, falsePositivesAt08, critical, sourceMetrics: report.metrics });
   return output;
 }
 

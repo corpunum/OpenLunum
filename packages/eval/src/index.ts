@@ -1200,24 +1200,11 @@ export type {
   AdoptionCompatibilityReport,
 } from './adoption-compatibility-testing.js';
 
-// Offline evaluation mathematics
-export * as info_theory from './info-theory.js';
-export * as embedding_geometry from './embedding-geometry.js';
+// Offline evaluation mathematics (wired into CLI and eval runners)
+export * as seeded_random from './seeded-random.js';
 export * as retrieval_stats from './retrieval-stats.js';
-export * as exchange_packing from './exchange-packing.js';
-export * as evidence_graph from './evidence-graph.js';
-export * as causal_counterfactual from './causal-counterfactual.js';
 export * as retrieval_fusion_calibration from './retrieval-fusion-calibration.js';
 export * as drift_changepoint from './drift-changepoint.js';
-export * as hierarchical_bootstrap from './hierarchical-bootstrap.js';
-export * as item_response_diagnostics from './item-response-diagnostics.js';
 export * as sequential_eval_gate from './sequential-eval-gate.js';
-export * as rater_agreement_ds from './rater-agreement-ds.js';
 export * as unummind_curriculum_dpo from './unummind-curriculum-dpo.js';
-export * as trajectory_credit_verifier from './trajectory-credit-verifier.js';
-export * as conformal_ood_verifier from './conformal-ood-verifier.js';
 export * as judge_debias_arena from './judge-debias-arena.js';
-export * as causal_ablation_did from './causal-ablation-did.js';
-export * as adversarial_robustness_redteam from './adversarial-robustness-redteam.js';
-export * as bayesian_hierarchical_eval from './bayesian-hierarchical-eval.js';
-export * as synthetic_data_quality_auditor from './synthetic-data-quality-auditor.js';

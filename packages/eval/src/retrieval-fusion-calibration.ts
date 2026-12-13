@@ -1,6 +1,41 @@
-import { rankCorrelations } from './embedding-geometry.js';
 import { scoreRanking, type RankedQuery } from './retrieval-stats.js';
 import { seededRandom } from './seeded-random.js';
+
+function rankCorrelations(x: readonly number[], y: readonly number[]) {
+  if (x.length !== y.length) throw new RangeError('Dimensions must match');
+  for (const v of x) if (!Number.isFinite(v)) throw new RangeError('Coordinates must be finite');
+  for (const v of y) if (!Number.isFinite(v)) throw new RangeError('Coordinates must be finite');
+  let signed = 0;
+  let comparableX = 0;
+  let comparableY = 0;
+  for (let i = 0; i < x.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = Math.sign(x[i]! - x[j]!);
+      const b = Math.sign(y[i]! - y[j]!);
+      signed += a * b;
+      comparableX += Math.abs(a);
+      comparableY += Math.abs(b);
+    }
+  }
+  const midranks = (scores: readonly number[]): number[] => {
+    const order = scores.map((_, i) => i).sort((a, b) => scores[a]! - scores[b]!);
+    const ranks = new Array<number>(scores.length);
+    for (let start = 0; start < order.length;) {
+      let end = start + 1;
+      while (end < order.length && scores[order[start]!] === scores[order[end]!]) end++;
+      for (let k = start; k < end; k++) ranks[order[k]!] = (start + end - 1) / 2;
+      start = end;
+    }
+    return ranks;
+  };
+  const dot = (u: readonly number[], v: readonly number[]) => u.reduce((s, a, i) => s + a * v[i]!, 0);
+  const center = (x.length - 1) / 2;
+  const a = midranks(x).map(r => r - center);
+  const b = midranks(y).map(r => r - center);
+  const tauDenom = Math.sqrt(comparableX * comparableY);
+  const rhoDenom = Math.sqrt(dot(a, a) * dot(b, b));
+  return { kendallTau: tauDenom ? signed / tauDenom : 0, spearmanRho: rhoDenom ? dot(a, b) / rhoDenom : 0 };
+}
 
 type Scores = readonly number[];
 

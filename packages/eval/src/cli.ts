@@ -9,6 +9,9 @@ import { runSmoke } from './smoke.js';
 import { runParseExperimentCli } from './parse-experiment.js';
 import { runRetentionCli } from './retention-cli.js';
 import { runFalsePositiveReviewCliEntrypoint } from './false-positive-review-cli.js';
+import { createCusum } from './drift-changepoint.js';
+import { verifyPreferenceOptimization, type PreferenceInput } from './unummind-curriculum-dpo.js';
+import { auditJudgeArena, type ArenaJudgment } from './judge-debias-arena.js';
 import type { ExperimentManifest, ExperimentTask, ModelProfile, WorkArea } from './types.js';
 
 function flag(name: string): string | undefined {
@@ -74,7 +77,43 @@ async function main(): Promise<void> {
     const resumeDirectory = flag('resume');
     console.log(await runExperiment(resolved, resumeDirectory ? { resumeDirectory } : {})); return;
   }
-  if (command === 'report') throw new Error('Reports are generated automatically by experiment:run in 0.2.0');
+  if (command === 'report') {
+    const arenaPath = flag('arena');
+    const scoresPath = flag('scores');
+    if (!arenaPath && !scoresPath) {
+      throw new Error('Reports are generated automatically by experiment:run; pass --arena <json> for judge-debias audit and/or --scores <json> for CUSUM drift report');
+    }
+    const output: Record<string, unknown> = {};
+    if (arenaPath) {
+      const judgments = await readJson<ArenaJudgment[]>(arenaPath);
+      output.judgeArena = auditJudgeArena(judgments);
+    }
+    if (scoresPath) {
+      const series = await readJson<{ mu0: number; sigma?: number; values: number[] }>(scoresPath);
+      const sigma = series.sigma && series.sigma > 0 ? series.sigma : 0.05;
+      const cusum = createCusum({ model: 'gaussian', mu0: series.mu0, k: 0.5 * sigma, threshold: 4 * sigma });
+      const steps = series.values.map((v) => cusum(v));
+      output.drift = {
+        total: steps.length,
+        alarms: steps.filter((s) => s.alarm).length,
+        latest: steps.at(-1) ?? null,
+      };
+    }
+    console.log(JSON.stringify(output, null, 2));
+    return;
+  }
+  if (command === 'unummind-dpo') {
+    const inputPath = flag('input') ?? process.argv[3];
+    if (!inputPath) throw new Error('unummind-dpo requires --input <json>');
+    const input = await readJson<PreferenceInput>(inputPath);
+    const minRewardAccuracy = Number(flag('min-accuracy') ?? '0.7');
+    const maxKl = Number(flag('max-kl') ?? '0.25');
+    const maxDisplacement = Number(flag('max-displacement') ?? '0.5');
+    const report = verifyPreferenceOptimization(input, { minRewardAccuracy, maxKl, maxDisplacement });
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.pass) process.exitCode = 1;
+    return;
+  }
   if (command === 'parse-experiment') { await runParseExperimentCli(); return; }
   if (command === 'retention') {
     const manifest = flag('manifest') ?? process.argv[3];
@@ -101,7 +140,7 @@ async function main(): Promise<void> {
     console.log(JSON.stringify({ outputDirectory, summary }, null, 2));
     return;
   }
-  throw new Error('Commands: smoke | status | doctor --profile <file> | create --id <id> --area <area> --task <task> | run --manifest <file> | parse-experiment <manifest> | retention --manifest <file> --profile <file> [--output-root <dir>] [--mock-fixture <file>] | false-positive-review --manifest <file> --profile <file> [--output-root <dir>] [--mock-fixture <file>]');
+  throw new Error('Commands: smoke | status | doctor --profile <file> | create --id <id> --area <area> --task <task> | run --manifest <file> | report [--arena <json>] [--scores <json>] | unummind-dpo --input <json> | parse-experiment <manifest> | retention --manifest <file> --profile <file> [--output-root <dir>] [--mock-fixture <file>] | false-positive-review --manifest <file> --profile <file> [--output-root <dir>] [--mock-fixture <file>]');
 }
 
 main().catch((error: unknown) => { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; });

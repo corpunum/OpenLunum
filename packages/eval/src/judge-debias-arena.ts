@@ -1,9 +1,128 @@
 /** Offline paired-judge diagnostics. A and B denote the displayed slots unless
  * explicitly aligned to an item. Ties split one win equally for rate estimates. */
-import { estimateDawidSkene } from './rater-agreement-ds.js';
 import { seededRandom } from './seeded-random.js';
 import { computePercentile } from './statistical-conventions.js';
 import { sigmoid } from './unummind-curriculum-dpo.js';
+
+type DsLabel = string | number;
+interface DsAnnotation { itemId: string; raterId: string; label: DsLabel }
+interface DsOptions {
+  categories?: readonly DsLabel[];
+  maxIterations?: number;
+  tolerance?: number;
+  priorSmoothing?: number;
+  confusionSmoothing?: number;
+}
+function estimateDawidSkene(data: readonly DsAnnotation[], options: DsOptions = {}) {
+  const sumArr = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const zerosArr = (n: number) => Array<number>(n).fill(0);
+  const normArr = (xs: number[]) => {
+    const total = sumArr(xs);
+    return xs.map(x => total ? x / total : 1 / xs.length);
+  };
+  const byItem = new Map<string, Map<string, DsLabel>>();
+  const raters = new Set<string>();
+  const values: DsLabel[] = [];
+  for (const row of data) {
+    const item = byItem.get(row.itemId) ?? new Map<string, DsLabel>();
+    byItem.set(row.itemId, item);
+    if (item.has(row.raterId)) throw new RangeError('Duplicate item/rater pair');
+    item.set(row.raterId, row.label);
+    raters.add(row.raterId);
+    values.push(row.label);
+  }
+  if (!values.length) throw new RangeError('Expected at least one annotation');
+  const categories = options.categories ? [...options.categories] : [...new Set(values)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const indices = new Map(categories.map((c, i) => [c, i]));
+  const raterIds = [...raters];
+  const raterIdx = new Map(raterIds.map((id, i) => [id, i]));
+  const units = [...byItem].map(([itemId, item]) => ({
+    itemId,
+    votes: [...item].map(([id, v]) => {
+      const lbl = indices.get(v);
+      if (lbl === undefined) throw new RangeError('Unknown category');
+      return { r: raterIdx.get(id)!, label: lbl };
+    }),
+  }));
+  const { maxIterations = 200, tolerance = 1e-10, priorSmoothing = 1e-6, confusionSmoothing = 1e-6 } = options;
+  if (!Number.isSafeInteger(maxIterations) || maxIterations < 1) throw new RangeError('Invalid iteration limit');
+  const K = categories.length;
+  let posteriors = units.map(({ votes }) => {
+    const counts = zerosArr(K);
+    for (const { label: l } of votes) counts[l]!++;
+    return normArr(counts);
+  });
+  const maximize = () => {
+    const prior = zerosArr(K).fill(priorSmoothing);
+    const counts = raterIds.map(() => categories.map(() => zerosArr(K).fill(confusionSmoothing)));
+    units.forEach(({ votes }, i) => {
+      posteriors[i]!.forEach((p, k) => {
+        prior[k]! += p;
+        for (const { r, label: l } of votes) counts[r]![k]![l]! += p;
+      });
+    });
+    return { prevalences: normArr(prior), matrices: counts.map(m => m.map(normArr)) };
+  };
+  const logLikelihoodHistory: number[] = [];
+  let converged = false;
+  let maxLikelihoodDrop = 0;
+  let logLikelihood = 0;
+  let model = maximize();
+  for (let iteration = 0; iteration < maxIterations; iteration++) {
+    if (iteration) model = maximize();
+    const logPrior = model.prevalences.map(Math.log);
+    const logMatrices = model.matrices.map(m => m.map(row => row.map(Math.log)));
+    logLikelihood = 0;
+    posteriors = units.map(({ votes }) => {
+      const scores = logPrior.map((pr, k) => {
+        let s = pr;
+        for (const { r, label: l } of votes) s += logMatrices[r]![k]![l]!;
+        return s;
+      });
+      const peak = Math.max(...scores);
+      const masses = scores.map(s => Math.exp(s - peak));
+      const total = sumArr(masses);
+      logLikelihood += peak + Math.log(total);
+      return masses.map(m => m / total);
+    });
+    let objective = logLikelihood;
+    if (priorSmoothing) objective += priorSmoothing * sumArr(logPrior);
+    if (confusionSmoothing) for (const m of logMatrices) objective += confusionSmoothing * sumArr(m.map(sumArr));
+    if (!Number.isFinite(objective)) throw new RangeError('Nonfinite EM objective');
+    const previous = logLikelihoodHistory.at(-1);
+    logLikelihoodHistory.push(objective);
+    if (previous !== undefined) {
+      maxLikelihoodDrop = Math.max(maxLikelihoodDrop, previous - objective);
+      if (Math.abs(objective - previous) <= tolerance) { converged = true; break; }
+    }
+  }
+  const { prevalences, matrices } = model;
+  const items = units.map(({ itemId }, i) => {
+    const posterior = posteriors[i]!;
+    const confidence = Math.max(...posterior);
+    const entropy = sumArr(posterior.map(p => p ? -p * Math.log(p) : 0));
+    return { itemId, posterior, predictedLabel: categories[posterior.indexOf(confidence)]!, confidence, entropy };
+  });
+  const reliabilityClass = (matrix: number[][], acc: number): 'reliable' | 'noisy' | 'spammer' | 'adversarial' => {
+    const chance = 1 / matrix.length;
+    const first = matrix[0]!;
+    if (matrix.some(row => row.some((v, j) => Math.abs(v - first[j]!) > 0.05))) {
+      if (acc < chance - 0.05) return 'adversarial';
+      if (acc >= Math.max(0.8, chance)) return 'reliable';
+      return 'noisy';
+    }
+    return 'spammer';
+  };
+  const raterSummaries = raterIds.map((raterId, r) => {
+    const confusionMatrix = matrices[r]!;
+    const accuracy = sumArr(prevalences.map((p, k) => p * confusionMatrix[k]![k]!));
+    return { raterId, confusionMatrix, accuracy, raterReliabilityClass: reliabilityClass(confusionMatrix, accuracy) };
+  });
+  return {
+    categories, prevalences, items, raters: raterSummaries, logLikelihood, logLikelihoodHistory, converged,
+    iterations: logLikelihoodHistory.length, maxLikelihoodDrop, monotoneVerified: maxLikelihoodDrop <= 1e-10,
+  };
+}
 
 type Vector = readonly number[];
 type Matrix = readonly Vector[];

@@ -13,6 +13,8 @@ import { runRenderExperiment, writeRenderReport } from './render-runner.js';
 import { runContextExperiment, writeContextReport } from './context-runner.js';
 import { buildExtractionSchema, extractStructuredJson } from './parse-experiment.js';
 import { classifyFailure } from './failure-classification.js';
+import { seededRandom } from './seeded-random.js';
+import { evaluateSequentialGate } from './sequential-eval-gate.js';
 import type { ExperimentManifest, ItemResult, ModelProfile, ExperimentItem } from './types.js';
 export type { ExperimentItem };
 
@@ -355,12 +357,36 @@ export async function runExperiment(manifestPath: string, options: { resumeDirec
     aggregateMrr = sum / results.length;
   }
 
+  // Compute anytime-valid sequential gate over item pass/fail stream
+  const minPassRate = Math.min(0.95, Math.max(0.05, manifest.gates.minimumExactRate ?? 0.75));
+  const p0 = Math.max(0.01, Math.min(0.9, minPassRate - 0.15));
+  const p1 = Math.min(0.99, Math.max(p0 + 0.05, minPassRate));
+  const runSeedRng = seededRandom(
+    [...manifest.id].reduce((acc, ch) => (Math.imul(acc, 31) + ch.charCodeAt(0)) >>> 0, 1) || 1
+  );
+  const sequentialGate = results.length > 0
+    ? evaluateSequentialGate(
+        results.map((r) => (r.status === 'passed' ? 1 : 0)),
+        { p0, p1, alpha: 0.05, beta: 0.1 }
+      )
+    : null;
+
   const summary = {
     experimentId: manifest.id, runId, task: manifest.task, deterministic: isDeterministic,
+    deterministicSampleTag: Math.round(runSeedRng() * 1e6),
     items: results.length, calls: isDeterministic ? 0 : results.length,
     passed: results.length - failures.length, failed: failures.length,
     exactRate, featureRecall, protectedLiteralCoverage: protectedCoverage,
     meanReciprocalRank: manifest.task === 'retrieval' ? aggregateMrr : undefined,
+    sequentialGate: sequentialGate
+      ? {
+          decision: sequentialGate.sprtDecision,
+          n: sequentialGate.n,
+          passes: sequentialGate.passes,
+          eValue: sequentialGate.eValue,
+          anytimePValue: sequentialGate.anytimePValue,
+        }
+      : undefined,
     gatesPassed: featureRecall >= (manifest.gates.minimumFeatureRecall ?? 0) &&
                  exactRate >= (manifest.gates.minimumExactRate ?? 0) &&
                  (!manifest.gates.requireProtectedLiteralCoverage || protectedCoverage === 1)

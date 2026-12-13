@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { readJson } from './io.js';
+import { evaluateRetrieval, type RankedQuery } from './retrieval-stats.js';
 import type { ExperimentManifest, ItemResult } from './types.js';
 
 export interface RetrievalFixture {
@@ -222,8 +223,15 @@ export async function runRetrievalExperiment(
     }
   }
 
-  // Compute aggregate MRR
+  // Compute aggregate MRR and standardized retrieval stats (NDCG@k, MRR, Precision@k, Recall@k)
   const mrr = computeMRR(results);
+  const rankedQueries: RankedQuery[] = results
+    .filter((r) => r.status !== 'error' && r.rankedResultIds.length > 0 && r.expectedRelevantIds.length > 0)
+    .map((r) => ({
+      ranking: r.rankedResultIds,
+      relevance: new Map(r.expectedRelevantIds.map((id) => [id, 1])),
+    }));
+  const statsSummary = rankedQueries.length > 0 ? evaluateRetrieval(rankedQueries, k) : null;
 
   // Write per-fixture results
   if (outputDir) {
@@ -231,7 +239,11 @@ export async function runRetrievalExperiment(
     const resultsPath = path.join(outputDir, 'retrieval-results.json');
     await writeFile(resultsPath, JSON.stringify({
       results,
-      aggregateMetrics: { meanReciprocalRank: mrr, items: results.length }
+      aggregateMetrics: {
+        meanReciprocalRank: mrr,
+        items: results.length,
+        retrievalStats: statsSummary,
+      }
     }, null, 2));
   }
 

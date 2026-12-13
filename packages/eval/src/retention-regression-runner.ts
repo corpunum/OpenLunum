@@ -1,3 +1,5 @@
+import { createCusum, createEwma } from './drift-changepoint.js';
+
 export type RetentionStrategy =
   | 'exact-match'
   | 'feature-recall'
@@ -43,6 +45,13 @@ export interface RetentionStrategySummary {
   maxDrift: number;
 }
 
+export interface RetentionDriftSummary {
+  cusumAlarms: number;
+  ewmaAlarms: number;
+  maxDownwardCusum: number;
+  latestEwma: number;
+}
+
 export interface RetentionRegressionReport {
   results: readonly RetentionRegressionResult[];
   strategySummaries: readonly RetentionStrategySummary[];
@@ -51,6 +60,7 @@ export interface RetentionRegressionReport {
   overallPreservation: number;
   allBounded: boolean;
   verdict: 'stable' | 'degrading' | 'unstable';
+  driftSignals?: RetentionDriftSummary;
 }
 
 function hashSeed(s: string): number {
@@ -146,6 +156,24 @@ export function runRetentionRegressionSuite(
     verdict = 'unstable';
   }
 
+  const baselineMean = results.length > 0
+    ? results.reduce((s, r) => s + r.score, 0) / results.length
+    : 0.9;
+  const cusum = createCusum({ model: 'gaussian', mu0: baselineMean, k: 0.025, threshold: 0.2 });
+  const ewma = createEwma({ mu0: baselineMean, sigma: 0.05, lambda: 0.25, L: 3 });
+  let cusumAlarms = 0;
+  let ewmaAlarms = 0;
+  let maxDownwardCusum = 0;
+  let latestEwma = baselineMean;
+  for (const r of results) {
+    const c = cusum(r.score);
+    if (c.alarm) cusumAlarms += 1;
+    if (c.down > maxDownwardCusum) maxDownwardCusum = c.down;
+    const e = ewma(r.score);
+    if (e.alarm) ewmaAlarms += 1;
+    latestEwma = e.value;
+  }
+
   return {
     results,
     strategySummaries,
@@ -154,5 +182,11 @@ export function runRetentionRegressionSuite(
     overallPreservation,
     allBounded,
     verdict,
+    driftSignals: {
+      cusumAlarms,
+      ewmaAlarms,
+      maxDownwardCusum: Math.round(maxDownwardCusum * 1000) / 1000,
+      latestEwma: Math.round(latestEwma * 1000) / 1000,
+    },
   };
 }
