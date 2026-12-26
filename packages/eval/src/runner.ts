@@ -191,7 +191,6 @@ async function runDeterministicTask(manifest: ExperimentManifest, root: string, 
 
     case 'infrastructure': {
       // Infrastructure checks
-      const { execSync } = await import('node:child_process');
       const checks = [
         { name: 'core-types-compile', check: async () => {
           try { await import('@corpunum/lunum'); return true; } catch { return false; }
@@ -203,7 +202,7 @@ async function runDeterministicTask(manifest: ExperimentManifest, root: string, 
         }},
         { name: 'types-schema-sync', check: async () => {
           try {
-            execSync(`node ${path.join(root, 'scripts', 'schema-to-ts.cjs')} --dry-run`, { cwd: root, stdio: 'pipe' });
+            execFileSync(process.execPath, [path.join(root, 'scripts', 'schema-to-ts.cjs'), '--dry-run'], { cwd: root, stdio: 'pipe' });
             return true;
           } catch { return false; }
         }}

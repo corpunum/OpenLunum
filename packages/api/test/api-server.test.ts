@@ -1019,3 +1019,90 @@ test('api server: full lifecycle — construct, register, respond', async () => 
   const info = server.getInfo();
   assert.ok(info.routes >= 7, 'should have registered routes');
 });
+
+// ── Test: Parameterized routing, body size limit, and error handling ──
+
+test('api server: matches parameterized routes and escapes static regex characters', async () => {
+  const server = new LunumApiServer();
+  server.addRoute('GET', '/records/:id', async (_req, res) => {
+    server.sendJson(res, 200, { matched: true });
+  });
+  server.addRoute('GET', '/v1.0/ping', async (_req, res) => {
+    server.sendJson(res, 200, { pong: true });
+  });
+
+  const makeRes = () => {
+    const captured = { status: 0, body: '' };
+    const res = Object.assign({
+      headersSent: false,
+      setHeader: () => {},
+      writeHead: (status: number) => { captured.status = status; (res as unknown as { headersSent: boolean }).headersSent = true; return res as ServerResponse; },
+      end: (chunk?: string) => { captured.body = chunk ?? ''; return res as ServerResponse; }
+    }) as unknown as ServerResponse;
+    return { res, captured };
+  };
+
+  // Parameterized route must not throw SyntaxError and must match
+  const r1 = makeRes();
+  await server['handleRequest'](createMockRequest('GET', '/records/abc123'), r1.res);
+  assert.strictEqual(r1.captured.status, 200);
+  assert.deepStrictEqual(JSON.parse(r1.captured.body), { matched: true });
+
+  // Static dot in `/v1.0/ping` must not match `/v1X0/ping`
+  const r2 = makeRes();
+  await server['handleRequest'](createMockRequest('GET', '/v1X0/ping'), r2.res);
+  assert.strictEqual(r2.captured.status, 404);
+
+  const r3 = makeRes();
+  await server['handleRequest'](createMockRequest('GET', '/v1.0/ping'), r3.res);
+  assert.strictEqual(r3.captured.status, 200);
+});
+
+test('api server: rejects oversized bodies with 413, bad JSON with 400, and bad Host with 400', async () => {
+  const server = new LunumApiServer({ maxBodyBytes: 32 });
+  for (const route of buildDefaultRoutes('/api/v1')) {
+    server.addRoute(route.method, route.path, route.handler(server));
+  }
+
+  const makeRes = () => {
+    const captured = { status: 0, body: '' };
+    const res = Object.assign({
+      headersSent: false,
+      setHeader: () => {},
+      writeHead: (status: number) => { captured.status = status; (res as unknown as { headersSent: boolean }).headersSent = true; return res as ServerResponse; },
+      end: (chunk?: string) => { captured.body = chunk ?? ''; return res as ServerResponse; }
+    }) as unknown as ServerResponse;
+    return { res, captured };
+  };
+
+  // Oversized payload (> 32 bytes) -> 413 PAYLOAD_TOO_LARGE
+  const rBig = makeRes();
+  await server['handleRequest'](
+    createMockRequest('POST', '/parse', { text: 'x'.repeat(100), language: 'en' }),
+    rBig.res
+  );
+  assert.strictEqual(rBig.captured.status, 413);
+  assert.strictEqual(JSON.parse(rBig.captured.body).code, 'PAYLOAD_TOO_LARGE');
+
+  // Malformed JSON -> 400 INVALID_JSON
+  const badStream = new Readable({ read() {} });
+  badStream.push('{not-json');
+  badStream.push(null);
+  const badJsonReq = Object.assign(badStream, {
+    method: 'POST',
+    url: '/api/v1/parse',
+    headers: { 'content-type': 'application/json' },
+  }) as unknown as IncomingMessage;
+  const rJson = makeRes();
+  await server['handleRequest'](badJsonReq, rJson.res);
+  assert.strictEqual(rJson.captured.status, 400);
+  assert.strictEqual(JSON.parse(rJson.captured.body).code, 'INVALID_JSON');
+
+  // Malformed Host header -> 400 BAD_REQUEST
+  const badHostReq = createMockRequest('GET', '/health');
+  badHostReq.headers.host = 'bad host:invalid:port';
+  const rHost = makeRes();
+  await server['handleRequest'](badHostReq, rHost.res);
+  assert.strictEqual(rHost.captured.status, 400);
+  assert.strictEqual(JSON.parse(rHost.captured.body).code, 'BAD_REQUEST');
+});

@@ -53,6 +53,23 @@ function loadOpenApiSpec(): Record<string, unknown> {
   }
 }
 
+const DEFAULT_MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+
+export class PayloadTooLargeError extends Error {
+  readonly maxBytes: number;
+  constructor(maxBytes: number) {
+    super(`Request body exceeds limit of ${maxBytes} bytes`);
+    this.name = 'PayloadTooLargeError';
+    this.maxBytes = maxBytes;
+  }
+}
+
+function compileRouteRegex(routePath: string): RegExp {
+  const escaped = routePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = escaped.replace(/:(\w+)/g, '(?<$1>[^/]+)');
+  return new RegExp(`^${pattern}$`);
+}
+
 // ── API Server ─────────────────────────────────────────────────────
 
 export class LunumApiServer {
@@ -70,7 +87,8 @@ export class LunumApiServer {
       port: options.port ?? 3000,
       prefix: options.prefix ?? '/api/v1',
       logging: options.logging ?? false,
-      cors: options.cors ?? true
+      cors: options.cors ?? true,
+      maxBodyBytes: options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES
     };
     this.startTime = Date.now();
     this.openApiSpec = loadOpenApiSpec();
@@ -78,8 +96,14 @@ export class LunumApiServer {
     this._dependencies = this._initDefaultDependencies();
     this._readyDetails = this._initDefaultReadyDetails();
 
-    this.server = createServer(async (req, res) => {
-      await this.handleRequest(req, res);
+    this.server = createServer((req, res) => {
+      void this.handleRequest(req, res).catch(() => {
+        if (!res.headersSent) {
+          this.sendJson(res, 500, { code: 'INTERNAL_ERROR', message: 'Internal server error' });
+        } else {
+          res.end();
+        }
+      });
     });
   }
 
@@ -128,20 +152,37 @@ export class LunumApiServer {
     }
 
     // Route matching
-    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    } catch {
+      this.sendJson(res, 400, { code: 'BAD_REQUEST', message: 'Invalid request URL or Host header' });
+      return;
+    }
     const pathname = url.pathname;
     const normalizedPath = pathname.startsWith(this.options.prefix) ? pathname.slice(this.options.prefix.length) : pathname;
 
     for (const route of this._routes) {
-      const routePattern = route.path.replace(/:(\w+)/g, '(?<${1}>[^/]+)');
-      const match = normalizedPath.match(new RegExp(`^${routePattern}$`));
+      const match = normalizedPath.match(compileRouteRegex(route.path));
       if (match) {
-        if (route.method !== req.method!.toUpperCase()) {
+        if (route.method !== (req.method ?? 'GET').toUpperCase()) {
           res.writeHead(405, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ code: 'METHOD_NOT_ALLOWED', message: `Expected ${route.method}, got ${req.method}` }));
           return;
         }
-        await route.handler(req, res);
+        try {
+          await route.handler(req, res);
+        } catch (err) {
+          if (!res.headersSent) {
+            if (err instanceof PayloadTooLargeError) {
+              this.sendJson(res, 413, { code: 'PAYLOAD_TOO_LARGE', message: err.message });
+            } else if (err instanceof SyntaxError) {
+              this.sendJson(res, 400, { code: 'INVALID_JSON', message: 'Malformed JSON request body' });
+            } else {
+              this.sendJson(res, 500, { code: 'INTERNAL_ERROR', message: 'Internal server error' });
+            }
+          }
+        }
         return;
       }
     }
@@ -166,14 +207,20 @@ export class LunumApiServer {
   }
 
   /**
-   * Parse request body
+   * Parse request body with a hard byte limit to prevent unbounded buffering.
    */
-  public async readBody(req: IncomingMessage): Promise<string> {
+  public async readBody(req: IncomingMessage, maxBytes: number = this.options.maxBodyBytes): Promise<string> {
     const chunks: Buffer[] = [];
+    let total = 0;
     for await (const chunk of req) {
-      chunks.push(chunk);
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buf.length;
+      if (total > maxBytes) {
+        throw new PayloadTooLargeError(maxBytes);
+      }
+      chunks.push(buf);
     }
-    return Buffer.concat(chunks).toString('utf-8');
+    return Buffer.concat(chunks, total).toString('utf-8');
   }
 
   /**
