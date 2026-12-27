@@ -202,6 +202,7 @@ impl Side {
     /// Lines whose token sequence contains `ids` contiguously.
     /// Intersects the two rarest words' postings, then verifies contiguity in each remaining line.
     pub fn find(&self, ids: &[u32]) -> Vec<u32> {
+        if ids.is_empty() { return Vec::new(); }
         let mut by_len: Vec<&Vec<u32>> = ids.iter().map(|&w| &self.postings[w as usize]).collect();
         by_len.sort_by_key(|p| p.len());
         let candidates: Vec<u32> = if by_len.len() == 1 { by_len[0].clone() } else { intersect(by_len[0], by_len[1]) };
@@ -268,6 +269,7 @@ fn contains(hay: &[u32], needle: &[u32]) -> bool {
 /// Dunning log-likelihood ratio G² for a 2x2 table.
 pub fn g2(a: f64, b: f64, c: f64, d: f64) -> f64 {
     let n = a + b + c + d;
+    if n <= 0.0 { return 0.0; }
     let term = |o: f64, e: f64| if o > 0.0 && e > 0.0 { o * (o / e).ln() } else { 0.0 };
     let (r1, r2, c1, c2) = (a + b, c + d, a + c, b + d);
     2.0 * (term(a, r1 * c1 / n) + term(b, r1 * c2 / n) + term(c, r2 * c1 / n) + term(d, r2 * c2 / n))
@@ -322,7 +324,7 @@ pub fn translate(src: &Side, tgt: &Side, query: &[u32], p: &Params) -> (usize, V
         })
         .filter(|c| c.p_q_t >= p.min_p_q_t && !tgt.all_frequent(&c.ids, p.frequent_share))
         .collect();
-    out.sort_by(|a, b| (b.p_t_q * b.p_q_t).partial_cmp(&(a.p_t_q * a.p_q_t)).unwrap().then_with(|| a.ids.cmp(&b.ids)));
+    out.sort_by(|a, b| (b.p_t_q * b.p_q_t).total_cmp(&(a.p_t_q * a.p_q_t)).then_with(|| a.ids.cmp(&b.ids)));
     out.truncate(p.keep);
     (n_q, out)
 }
@@ -351,7 +353,7 @@ pub fn paraphrase(a: &Side, b: &Side, query: &[u32], p: &Params, pivots: usize) 
     // Fragments or extensions of the query itself ("same time" for "at the same time") are listed apart.
     let overlaps = |g: &[u32]| contains(query, g) || contains(g, query);
     let mut all: Vec<(Vec<u32>, f64, Vec<String>)> = agg.into_iter().map(|(k, (s, v))| (k, s, v)).collect();
-    all.sort_by(|x, y| y.1.partial_cmp(&x.1).unwrap().then_with(|| x.0.cmp(&y.0)));
+    all.sort_by(|x, y| y.1.total_cmp(&x.1).then_with(|| x.0.cmp(&y.0)));
     let query_variants: Vec<(String, f64)> = all.iter().filter(|x| overlaps(&x.0)).take(p.keep).map(|x| (a.text(&x.0), x.1)).collect();
     let paraphrases: Vec<(String, f64, Vec<String>)> = all.into_iter().filter(|x| !overlaps(&x.0)).take(p.keep).map(|x| (a.text(&x.0), x.1, x.2)).collect();
     Paraphrases { found: n_q, pivots: pivot_list, paraphrases, query_variants }
@@ -400,7 +402,7 @@ fn read_lines(path: &str, max: usize) -> io::Result<Vec<String>> {
     io::BufReader::new(fs::File::open(path)?).lines().take(max).collect()
 }
 
-fn main() -> io::Result<()> {
+fn run_cli() -> io::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let flag = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     // `pivot-miner --classify <unimorph-table> <words-file>`: print "word<TAB>class" for each word, then exit.
@@ -408,26 +410,32 @@ fn main() -> io::Result<()> {
     let variants = args.iter().any(|a| a == "--variant-lemmas");
     let vc = variant_classes();
     if args.get(1).map(|a| a == "--variant-stats").unwrap_or(false) {
-        let m = lemma_map(read_lines(&args[2], usize::MAX)?);
+        let table = args.get(2).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "usage: pivot-miner --variant-stats <unimorph-table>"))?;
+        let m = lemma_map(read_lines(table, usize::MAX)?);
         let (merged, largest) = variant_stats(&m, &vc);
         writeln!(io::stdout().lock(), "{{\"mergedClasses\":{},\"largestClass\":{}}}", merged, largest)?;
         return Ok(());
     }
     if args.get(1).map(|a| a == "--classify").unwrap_or(false) {
-        let mut m = lemma_map(read_lines(&args[2], usize::MAX)?);
+        let table = args.get(2).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "usage: pivot-miner --classify <unimorph-table> <words-file>"))?;
+        let words = args.get(3).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "usage: pivot-miner --classify <unimorph-table> <words-file>"))?;
+        let mut m = lemma_map(read_lines(table, usize::MAX)?);
         if variants { variant_merge(&mut m, &vc); }
         let stdout = io::stdout();
         let mut w = stdout.lock();
-        for word in read_lines(&args[3], usize::MAX)? {
+        for word in read_lines(words, usize::MAX)? {
             let toks: Vec<String> = tokenize(&word).into_iter().map(|t| m.get(&t).cloned().unwrap_or(t)).collect();
             writeln!(w, "{}\t{}", word, toks.join(" "))?;
         }
         return Ok(());
     }
-    let dir = args.get(1).expect("usage: pivot-miner <corpus-dir> --queries <file>");
-    let qpath = args.iter().position(|a| a == "--queries").and_then(|i| args.get(i + 1)).expect("--queries <file>");
+    let dir = args.get(1).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "usage: pivot-miner <corpus-dir> --queries <file>"))?;
+    let qpath = args.iter().position(|a| a == "--queries").and_then(|i| args.get(i + 1)).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing --queries <file>"))?;
     let prefix = flag("--prefix").unwrap_or_else(|| "Europarl.el-en".to_string());
-    let max_lines: usize = flag("--max-lines").map(|v| v.parse().expect("--max-lines <n>")).unwrap_or(usize::MAX);
+    let max_lines: usize = match flag("--max-lines") {
+        Some(v) => v.parse().map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid --max-lines <n>"))?,
+        None => usize::MAX,
+    };
     let t0 = std::time::Instant::now();
     // Lemma mode: --lemmas-en / --lemmas-el point at UniMorph tables; both sides and all queries use lemma classes.
     let load = |name: &str| -> io::Result<Option<std::rc::Rc<HashMap<String, String>>>> {
@@ -498,6 +506,17 @@ fn main() -> io::Result<()> {
     }
     eprintln!("done in {:.1}s", t0.elapsed().as_secs_f64());
     Ok(())
+}
+
+fn main() {
+    match run_cli() {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => {}
+        Err(e) => {
+            eprintln!("pivot-miner: {e}");
+            std::process::exit(1);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -632,5 +651,15 @@ mod tests {
     fn g2_is_zero_under_independence_and_positive_otherwise() {
         assert!(g2(10.0, 10.0, 10.0, 10.0).abs() < 1e-9);
         assert!(g2(10.0, 0.0, 0.0, 10.0) > 20.0);
+        assert_eq!(g2(0.0, 0.0, 0.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn empty_query_does_not_panic() {
+        let (en, el) = corpus();
+        assert!(en.find(&[]).is_empty());
+        let (n, cands) = translate(&en, &el, &[], &PARAMS);
+        assert_eq!(n, 0);
+        assert!(cands.is_empty());
     }
 }

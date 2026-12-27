@@ -7,7 +7,59 @@
 
 use lunum_store::{NewRecord, Provenance, Record, Store};
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Write};
+
+const MAX_JSONL_LINE_BYTES: usize = 16 * 1024 * 1024;
+
+enum LineRead {
+    Eof,
+    Line(String),
+    TooLong,
+    InvalidUtf8,
+}
+
+fn read_bounded_line<R: BufRead>(reader: &mut R, max_bytes: usize) -> io::Result<LineRead> {
+    let mut buf = Vec::new();
+    let mut too_long = false;
+    loop {
+        let avail = reader.fill_buf()?;
+        if avail.is_empty() {
+            if buf.is_empty() && !too_long {
+                return Ok(LineRead::Eof);
+            }
+            break;
+        }
+        let nl = avail.iter().position(|&b| b == b'\n');
+        let take = nl.map_or(avail.len(), |i| i + 1);
+        if !too_long {
+            if buf.len() + take > max_bytes {
+                too_long = true;
+                buf.clear();
+            } else {
+                buf.extend_from_slice(&avail[..take]);
+            }
+        }
+        reader.consume(take);
+        if nl.is_some() {
+            break;
+        }
+    }
+    if too_long {
+        return Ok(LineRead::TooLong);
+    }
+    match String::from_utf8(buf) {
+        Ok(s) => Ok(LineRead::Line(s)),
+        Err(_) => Ok(LineRead::InvalidUtf8),
+    }
+}
+
+fn write_line(out: &mut impl Write, s: &str) -> Result<bool, String> {
+    match writeln!(out, "{s}") {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(false),
+        Err(e) => Err(e.to_string()),
+    }
+}
 
 fn rec_json(r: &Record) -> Value {
     json!({"lfp": r.lfp, "sem": serde_json::from_str::<Value>(&r.sem).unwrap_or(Value::String(r.sem.clone())),
@@ -39,7 +91,7 @@ fn parse_line(line: &str) -> Result<NewRecord, String> {
 fn flush(chunk: &mut Vec<NewRecord>, store: &mut Store, tally: &mut [usize; 3]) {
     let mut ok = Vec::new();
     for r in chunk.drain(..) {
-        match lunum_store::lfp_of(&r.sem) {
+        match lunum_store::validate_record(&r) {
             Ok(_) => ok.push(r),
             Err(err) => {
                 tally[2] += 1;
@@ -47,13 +99,17 @@ fn flush(chunk: &mut Vec<NewRecord>, store: &mut Store, tally: &mut [usize; 3]) 
             }
         }
     }
+    if ok.is_empty() {
+        return;
+    }
+    let attempted = ok.len();
     match store.put_batch(ok) {
         Ok(o) => {
             tally[0] += o.inserted;
             tally[1] += o.duplicates;
         }
         Err(err) => {
-            tally[2] += 1;
+            tally[2] += attempted;
             eprintln!("batch error: {err}");
         }
     }
@@ -65,49 +121,80 @@ fn run() -> Result<(), String> {
         return Err("usage: lunum-store <db> put [file] | get <lfp> | lang <tag> | stats".into());
     }
     let e = |x: lunum_store::Error| x.to_string();
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
     match a[1].as_str() {
         "put" => {
             let mut store = Store::open(&a[0]).map_err(e)?;
-            let input: Box<dyn BufRead> = match a.get(2) {
+            let mut input: Box<dyn BufRead> = match a.get(2) {
                 Some(p) => Box::new(BufReader::new(std::fs::File::open(p).map_err(|x| x.to_string())?)),
                 None => Box::new(BufReader::new(std::io::stdin())),
             };
             let mut tally = [0usize; 3]; // inserted, duplicates, rejected
             let mut chunk = Vec::new();
-            for line in input.lines() {
-                let line = line.map_err(|x| x.to_string())?;
-                if line.trim().is_empty() {
-                    continue;
-                }
-                match parse_line(&line) {
-                    Ok(r) => chunk.push(r),
-                    Err(m) => {
+            loop {
+                match read_bounded_line(&mut input, MAX_JSONL_LINE_BYTES).map_err(|x| x.to_string())? {
+                    LineRead::Eof => break,
+                    LineRead::TooLong => {
                         tally[2] += 1;
-                        eprintln!("bad line: {m}");
+                        eprintln!("bad line: exceeds {MAX_JSONL_LINE_BYTES} byte limit");
+                        continue;
                     }
-                }
-                if chunk.len() >= 10_000 {
-                    flush(&mut chunk, &mut store, &mut tally);
+                    LineRead::InvalidUtf8 => {
+                        tally[2] += 1;
+                        eprintln!("bad line: invalid UTF-8");
+                        continue;
+                    }
+                    LineRead::Line(line) => {
+                        if line.trim().is_empty() {
+                            continue;
+                        }
+                        match parse_line(&line) {
+                            Ok(r) => chunk.push(r),
+                            Err(m) => {
+                                tally[2] += 1;
+                                eprintln!("bad line: {m}");
+                            }
+                        }
+                        if chunk.len() >= 10_000 {
+                            flush(&mut chunk, &mut store, &mut tally);
+                        }
+                    }
                 }
             }
             flush(&mut chunk, &mut store, &mut tally);
-            println!("{}", json!({"inserted": tally[0], "duplicates": tally[1], "rejected": tally[2]}));
+            let _ = write_line(
+                &mut out,
+                &json!({"inserted": tally[0], "duplicates": tally[1], "rejected": tally[2]}).to_string(),
+            )?;
         }
         "get" => {
             let store = Store::open(&a[0]).map_err(e)?;
             let lfp = a.get(2).ok_or("get needs <lfp>")?;
             for r in store.get_by_lfp(lfp).map_err(e)? {
-                println!("{}", rec_json(&r));
+                if !write_line(&mut out, &rec_json(&r).to_string())? {
+                    break;
+                }
             }
         }
         "lang" => {
             let store = Store::open(&a[0]).map_err(e)?;
             let l = a.get(2).ok_or("lang needs <tag>")?;
-            store.for_each_by_language(l, |r| println!("{}", rec_json(&r))).map_err(e)?;
+            let res = store
+                .try_for_each_by_language(l, |r| -> Result<(), io::Error> { writeln!(out, "{}", rec_json(&r)) })
+                .map_err(e)?;
+            if let Err(err) = res {
+                if err.kind() != io::ErrorKind::BrokenPipe {
+                    return Err(err.to_string());
+                }
+            }
         }
         "stats" => {
             let s = Store::open(&a[0]).map_err(e)?.stats().map_err(e)?;
-            println!("{}", json!({"records": s.records, "distinct_lfps": s.distinct_lfps, "db_bytes": s.db_bytes}));
+            let _ = write_line(
+                &mut out,
+                &json!({"records": s.records, "distinct_lfps": s.distinct_lfps, "db_bytes": s.db_bytes}).to_string(),
+            )?;
         }
         other => return Err(format!("unknown command {other}")),
     }

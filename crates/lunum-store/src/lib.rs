@@ -10,9 +10,10 @@
 //! * Bounded RAM: page cache is capped (`cache_size`), reads go through `mmap`.
 
 use lunum_sem::{parse_json, semantic_fingerprint};
-use rusqlite::{params, Connection, OpenFlags, Row};
+use rusqlite::{params, Connection, OpenFlags, Row, TransactionBehavior};
 use std::fmt;
 use std::path::Path;
+use std::time::Duration;
 
 #[derive(Debug)]
 pub enum Error {
@@ -141,6 +142,14 @@ pub fn lfp_of(sem_json: &str) -> Result<String> {
     semantic_fingerprint(&v, None).map_err(|r| Error::RejectedSem(r.0))
 }
 
+/// Validate a record's BCP-47 language tag and Sem payload, returning its lfp on success.
+pub fn validate_record(rec: &NewRecord) -> Result<String> {
+    if !valid_language(&rec.language) {
+        return Err(Error::BadLanguage(rec.language.clone()));
+    }
+    lfp_of(&rec.sem)
+}
+
 /// Loose BCP-47 shape check: 1-8 alphanumeric subtags, first alphabetic 2-8 chars (or `x`/`i`).
 fn valid_language(tag: &str) -> bool {
     let mut parts = tag.split('-');
@@ -173,6 +182,7 @@ impl Store {
         } else {
             Connection::open(&path)?
         };
+        conn.busy_timeout(Duration::from_millis(5_000))?;
         conn.pragma_update(None, "cache_size", -opts.cache_kib)?;
         conn.pragma_update(None, "mmap_size", opts.mmap_bytes)?;
         if !opts.read_only {
@@ -185,10 +195,7 @@ impl Store {
     }
 
     fn validate(rec: &NewRecord) -> Result<String> {
-        if !valid_language(&rec.language) {
-            return Err(Error::BadLanguage(rec.language.clone()));
-        }
-        lfp_of(&rec.sem)
+        validate_record(rec)
     }
 
     /// Insert one record. Idempotent per `(lfp, source_id)`.
@@ -214,7 +221,7 @@ impl Store {
             let lfp = Self::validate(&r)?;
             prepared.push((lfp, r));
         }
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut out = BatchOutcome::default();
         {
             let mut st = tx.prepare_cached(INSERT)?;
@@ -248,14 +255,29 @@ impl Store {
 
     /// Stream every record of a language (case-insensitive tag match) in insertion order.
     pub fn for_each_by_language(&self, language: &str, mut f: impl FnMut(Record)) -> Result<()> {
+        let _ = self.try_for_each_by_language::<std::convert::Infallible>(language, |r| {
+            f(r);
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    /// Stream every record of a language in insertion order, stopping early if `f` returns `Err`.
+    pub fn try_for_each_by_language<E>(
+        &self,
+        language: &str,
+        mut f: impl FnMut(Record) -> std::result::Result<(), E>,
+    ) -> Result<std::result::Result<(), E>> {
         let mut st = self
             .conn
             .prepare_cached(&format!("SELECT {COLS} FROM records WHERE language = ?1 COLLATE NOCASE ORDER BY id"))?;
         let mut rows = st.query([language])?;
         while let Some(r) = rows.next()? {
-            f(row_to_record(r)?);
+            if let Err(err) = f(row_to_record(r)?) {
+                return Ok(Err(err));
+            }
         }
-        Ok(())
+        Ok(Ok(()))
     }
 
     /// Collect every record of a language. Prefer `for_each_by_language` for big sets.
