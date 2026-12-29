@@ -11,7 +11,7 @@ use lunum_render::{render_sem_profile, Profile};
 use lunum_sem::value::{parse_json, JStr, Value};
 use std::io::{self, BufRead, Write};
 
-const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_LINE_BYTES: usize = 48 * 1024 * 1024;
 
 enum LineRead {
     Eof,
@@ -119,7 +119,7 @@ fn run(profile: Profile) -> std::io::Result<()> {
     loop {
         let res = match read_bounded_line(&mut r, MAX_LINE_BYTES)? {
             LineRead::Eof => break,
-            LineRead::TooLong => line_out(None, "error", &lunum_sem::value::js("malformed: line exceeds 16 MiB limit")),
+            LineRead::TooLong => line_out(None, "error", &lunum_sem::value::js("malformed: line exceeds 48 MiB limit")),
             LineRead::Bytes(buf) => match std::str::from_utf8(&buf) {
                 Ok(t) if t.trim().is_empty() => continue,
                 Ok(t) => process(t.trim_end_matches(['\n', '\r']), profile),

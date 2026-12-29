@@ -53,7 +53,7 @@ function loadOpenApiSpec(): Record<string, unknown> {
   }
 }
 
-const DEFAULT_MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+export const DEFAULT_MAX_BODY_BYTES = 3 * 1024 * 1024; // 3 MiB
 
 export class PayloadTooLargeError extends Error {
   readonly maxBytes: number;

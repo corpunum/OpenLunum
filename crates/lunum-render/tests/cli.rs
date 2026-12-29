@@ -181,12 +181,12 @@ fn broken_pipe_exits_zero_without_error() {
 
 #[test]
 fn oversized_line_returns_error_and_stream_continues() {
-    let mut input = vec![b'x'; 16 * 1024 * 1024 + 32];
+    let mut input = vec![b'x'; 48 * 1024 * 1024 + 32];
     input.extend_from_slice(b"\n{\"handle\":\"ok\",\"sem\":{\"schema\":\"lunum-sem/1\"}}\n");
     let (out, code) = run(&input);
     assert_eq!(code, Some(0));
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2);
-    assert_eq!(lines[0], "{\"handle\":null,\"error\":\"malformed: line exceeds 16 MiB limit\"}");
+    assert_eq!(lines[0], "{\"handle\":null,\"error\":\"malformed: line exceeds 48 MiB limit\"}");
     assert!(lines[1].starts_with("{\"handle\":\"ok\","));
 }

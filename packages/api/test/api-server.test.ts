@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LunumApiServer, buildDefaultRoutes } from '../src/server.js';
+import { DEFAULT_MAX_BODY_BYTES, LunumApiServer, buildDefaultRoutes } from '../src/server.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 
@@ -1059,6 +1059,7 @@ test('api server: matches parameterized routes and escapes static regex characte
 });
 
 test('api server: rejects oversized bodies with 413, bad JSON with 400, and bad Host with 400', async () => {
+  assert.strictEqual(DEFAULT_MAX_BODY_BYTES, 3 * 1024 * 1024);
   const server = new LunumApiServer({ maxBodyBytes: 32 });
   for (const route of buildDefaultRoutes('/api/v1')) {
     server.addRoute(route.method, route.path, route.handler(server));

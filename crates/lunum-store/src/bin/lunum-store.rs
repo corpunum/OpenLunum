@@ -9,7 +9,7 @@ use lunum_store::{NewRecord, Provenance, Record, Store};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Write};
 
-const MAX_JSONL_LINE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_JSONL_LINE_BYTES: usize = 48 * 1024 * 1024;
 
 enum LineRead {
     Eof,
