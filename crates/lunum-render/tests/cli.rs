@@ -152,3 +152,41 @@ fn profile_flag_selects_mood_renderer() {
     let (_, code) = run_args(&["--bogus"], input.as_bytes());
     assert_eq!(code, Some(2));
 }
+
+#[test]
+fn broken_pipe_exits_zero_without_error() {
+    let good = r#"{"handle":"a","sem":{"schema":"lunum-sem/1"}}"#;
+    let mut payload = String::new();
+    for _ in 0..2000 {
+        payload.push_str(good);
+        payload.push('\n');
+    }
+    let mut c = Command::new(env!("CARGO_BIN_EXE_lunum-render"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(c.stdout.take());
+    let mut stdin = c.stdin.take().unwrap();
+    let t = std::thread::spawn(move || {
+        let _ = stdin.write_all(payload.as_bytes());
+    });
+    let o = c.wait_with_output().unwrap();
+    t.join().unwrap();
+    let stderr = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(0), "expected exit 0 on BrokenPipe, stderr={stderr}");
+    assert!(stderr.is_empty(), "unexpected stderr on BrokenPipe: {stderr}");
+}
+
+#[test]
+fn oversized_line_returns_error_and_stream_continues() {
+    let mut input = vec![b'x'; 48 * 1024 * 1024 + 32];
+    input.extend_from_slice(b"\n{\"handle\":\"ok\",\"sem\":{\"schema\":\"lunum-sem/1\"}}\n");
+    let (out, code) = run(&input);
+    assert_eq!(code, Some(0));
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0], "{\"handle\":null,\"error\":\"malformed: line exceeds 48 MiB limit\"}");
+    assert!(lines[1].starts_with("{\"handle\":\"ok\","));
+}

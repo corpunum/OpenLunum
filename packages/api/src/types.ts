@@ -13,6 +13,8 @@ export interface ApiServerOptions {
   logging?: boolean;
   /** Enable CORS (default: true) */
   cors?: boolean;
+  /** Maximum request body size in bytes (default: 3145728 / 3 MiB) */
+  maxBodyBytes?: number;
 }
 
 // ── Request / Response Types ───────────────────────────────────────

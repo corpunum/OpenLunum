@@ -104,6 +104,88 @@ fn duplicates_are_idempotent_and_append_only() {
     assert_eq!(Store::open(&path).unwrap().count().unwrap(), 2);
 }
 
+#[test]
+fn concurrent_wal_put_batch_and_reads_do_not_fail_busy() {
+    let path = tmp("concurrent");
+    let _init = Store::open(&path).unwrap();
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(6));
+    let mut handles = Vec::new();
+    for t in 0..6usize {
+        let p = path.clone();
+        let b = barrier.clone();
+        handles.push(std::thread::spawn(move || {
+            let mut st = Store::open(&p).unwrap();
+            b.wait();
+            for i in 0..20usize {
+                let batch = vec![
+                    rec(&format!("id_{t}_{i}_a"), "en", &format!("s_{t}_{i}_a"), "hello"),
+                    rec(&format!("id_{t}_{i}_b"), "el", &format!("s_{t}_{i}_b"), "γεια"),
+                ];
+                let out = st.put_batch(batch).unwrap();
+                assert_eq!(out.inserted, 2);
+                let _ = st.count().unwrap();
+            }
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    let st = Store::open(&path).unwrap();
+    assert_eq!(st.count().unwrap(), 6 * 20 * 2);
+}
+
+#[test]
+fn cli_put_rejects_bad_lang_without_dropping_siblings_and_handles_broken_pipe() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let path = tmp("cli");
+    let jsonl = format!(
+        "{}\n{}\n{}\n",
+        serde_json::json!({
+            "sem": sem("good1"), "text": "one", "lang": "en",
+            "extractor": "m", "timestamp": 1, "source_id": "s1"
+        }),
+        serde_json::json!({
+            "sem": sem("badlang"), "text": "bad", "lang": "not valid!",
+            "extractor": "m", "timestamp": 2, "source_id": "s2"
+        }),
+        serde_json::json!({
+            "sem": sem("good2"), "text": "two", "lang": "en",
+            "extractor": "m", "timestamp": 3, "source_id": "s3"
+        }),
+    );
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lunum-store"))
+        .arg(&path)
+        .arg("put")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(jsonl.as_bytes()).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "stderr={}", String::from_utf8_lossy(&out.stderr));
+    let summary: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(summary["inserted"], 2, "valid siblings must not be dropped: {summary}");
+    assert_eq!(summary["rejected"], 1, "{summary}");
+
+    // Piping `lang en` to a closed stdout must exit 0 without panicking
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lunum-store"))
+        .arg(&path)
+        .args(["lang", "en"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let out = child.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "expected exit 0 on BrokenPipe, got {:?}, stderr={stderr}", out.status);
+    assert!(!stderr.contains("panicked"), "CLI panicked on BrokenPipe: {stderr}");
+}
+
 fn pct(v: &[u128], p: f64) -> u128 {
     v[((v.len() as f64 - 1.0) * p).round() as usize]
 }

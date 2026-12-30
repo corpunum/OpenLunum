@@ -9,7 +9,48 @@
 
 use lunum_render::{render_sem_profile, Profile};
 use lunum_sem::value::{parse_json, JStr, Value};
-use std::io::{BufRead, Write};
+use std::io::{self, BufRead, Write};
+
+const MAX_LINE_BYTES: usize = 48 * 1024 * 1024;
+
+enum LineRead {
+    Eof,
+    Bytes(Vec<u8>),
+    TooLong,
+}
+
+fn read_bounded_line<R: BufRead>(r: &mut R, max_bytes: usize) -> io::Result<LineRead> {
+    let mut buf = Vec::new();
+    let mut too_long = false;
+    loop {
+        let avail = r.fill_buf()?;
+        if avail.is_empty() {
+            if buf.is_empty() && !too_long {
+                return Ok(LineRead::Eof);
+            }
+            break;
+        }
+        let nl = avail.iter().position(|&b| b == b'\n');
+        let take = nl.map_or(avail.len(), |i| i + 1);
+        if !too_long {
+            if buf.len() + take > max_bytes {
+                too_long = true;
+                buf.clear();
+            } else {
+                buf.extend_from_slice(&avail[..take]);
+            }
+        }
+        r.consume(take);
+        if nl.is_some() {
+            break;
+        }
+    }
+    if too_long {
+        Ok(LineRead::TooLong)
+    } else {
+        Ok(LineRead::Bytes(buf))
+    }
+}
 
 /// JSON.stringify string encoding over UTF-16 (lone surrogates as lowercase \udxxx, as JS does).
 fn quote(s: &[u16]) -> String {
@@ -74,21 +115,29 @@ fn process(line: &str, profile: Profile) -> String {
 fn run(profile: Profile) -> std::io::Result<()> {
     let stdin = std::io::stdin();
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
-    let mut buf = Vec::new();
     let mut r = stdin.lock();
     loop {
-        buf.clear();
-        if r.read_until(b'\n', &mut buf)? == 0 {
-            break;
-        }
-        let res = match std::str::from_utf8(&buf) {
-            Ok(t) if t.trim().is_empty() => continue,
-            Ok(t) => process(t.trim_end_matches(['\n', '\r']), profile),
-            Err(_) => line_out(None, "error", &lunum_sem::value::js("malformed: invalid UTF-8")),
+        let res = match read_bounded_line(&mut r, MAX_LINE_BYTES)? {
+            LineRead::Eof => break,
+            LineRead::TooLong => line_out(None, "error", &lunum_sem::value::js("malformed: line exceeds 48 MiB limit")),
+            LineRead::Bytes(buf) => match std::str::from_utf8(&buf) {
+                Ok(t) if t.trim().is_empty() => continue,
+                Ok(t) => process(t.trim_end_matches(['\n', '\r']), profile),
+                Err(_) => line_out(None, "error", &lunum_sem::value::js("malformed: invalid UTF-8")),
+            },
         };
-        writeln!(out, "{res}")?;
+        if let Err(e) = writeln!(out, "{res}") {
+            if e.kind() == io::ErrorKind::BrokenPipe {
+                return Ok(());
+            }
+            return Err(e);
+        }
     }
-    out.flush()
+    match out.flush() {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        Err(e) => Err(e),
+    }
 }
 
 fn main() {
